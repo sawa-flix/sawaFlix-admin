@@ -9,16 +9,7 @@ const nextConfig = {
       bodySizeLimit: '12mb',
     },
   },
-  async rewrites() {
-    // Hardcode to the Render backend to prevent Vercel environment variable mismatches from breaking the API proxy (which causes 404s)
-    const backendUrl = 'https://sawaflix-backend.onrender.com';
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${backendUrl}/api/:path*`,
-      },
-    ];
-  },
+
   images: {
     remotePatterns: [
       {
