@@ -52,6 +52,8 @@ export default function VerificationQueue() {
     const [currentStatus, setCurrentStatus] = useState<VerificationItem['status'] | 'all'>('pending');
     const [filterCategory, setFilterCategory] = useState('All');
     const [searchTerm, setSearchTerm] = useState('');
+    const [filterCreator, setFilterCreator] = useState(true);
+    const [filterCreatorOrg, setFilterCreatorOrg] = useState(true);
     const [loading, setLoading] = useState(true);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [bulkLoading, setBulkLoading] = useState(false);
@@ -145,6 +147,15 @@ export default function VerificationQueue() {
     }, [currentStatus, filterCategory]);
 
     const filteredItems = items.filter(item => {
+        // Track filtering: Creator vs Creator Org
+        const isOrg = Boolean(
+            (item as any).type === 'organization' ||
+            (item as any).organization ||
+            (item as any).organization_id
+        );
+        if (isOrg && !filterCreatorOrg) return false;
+        if (!isOrg && !filterCreator) return false;
+
         const resolvedName = item.stage_name || item.identity?.stageName || item.legal_name || item.full_name || item.identity?.legalName || "Unknown Creator";
         const matchesSearch = resolvedName.toLowerCase().includes(searchTerm.toLowerCase());
         
@@ -228,7 +239,30 @@ export default function VerificationQueue() {
             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Verification Queue</h1>
-                    <p className="text-slate-500 text-xs mt-1">
+                    
+                    {/* Checkbox filters: Creator & Creator Org */}
+                    <div className="flex items-center gap-4 mt-2">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={filterCreator}
+                                onChange={(e) => setFilterCreator(e.target.checked)}
+                                className="w-3.5 h-3.5 rounded text-red-600 focus:ring-red-500 accent-red-600 cursor-pointer"
+                            />
+                            <span>Creator</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={filterCreatorOrg}
+                                onChange={(e) => setFilterCreatorOrg(e.target.checked)}
+                                className="w-3.5 h-3.5 rounded text-red-600 focus:ring-red-500 accent-red-600 cursor-pointer"
+                            />
+                            <span>Creator Org</span>
+                        </label>
+                    </div>
+
+                    <p className="text-slate-500 text-xs mt-1.5">
                         {currentStatus === 'all' ? 'All' : currentStatus.replace('_', ' ')} applications 
                         {filterCategory !== 'All' ? ` in ${filterCategory}` : ''}
                     </p>
