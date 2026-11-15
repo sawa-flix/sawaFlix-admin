@@ -38,7 +38,7 @@ interface VerificationItem {
     };
 }
 
-const CATEGORIES = [
+const CREATOR_CATEGORIES = [
     "All",
     "Traditional Storyteller",
     "Food & Lifestyle",
@@ -47,17 +47,30 @@ const CATEGORIES = [
     "Music Artist",
 ];
 
+const ORG_CATEGORIES = [
+    "All",
+    "Film Studio",
+    "Record Label",
+    "TV/Radio Network",
+    "Media House",
+    "News/Media",
+    "Podcast Network",
+    "Cultural Collective",
+    "Other",
+];
+
 export default function VerificationQueue() {
     const [items, setItems] = useState<VerificationItem[]>([]);
     const [currentStatus, setCurrentStatus] = useState<VerificationItem['status'] | 'all'>('pending');
     const [filterCategory, setFilterCategory] = useState('All');
     const [searchTerm, setSearchTerm] = useState('');
-    const [filterCreator, setFilterCreator] = useState(true);
-    const [filterCreatorOrg, setFilterCreatorOrg] = useState(true);
+    const [applicantType, setApplicantType] = useState<'creator' | 'org'>('creator');
     const [loading, setLoading] = useState(true);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [bulkLoading, setBulkLoading] = useState(false);
     const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
+
+    const activeCategories = applicantType === 'creator' ? CREATOR_CATEGORIES : ORG_CATEGORIES;
     const [pendingCount, setPendingCount] = useState<number>(0);
     const [apiError, setApiError] = useState<string | null>(null);
 
@@ -153,8 +166,8 @@ export default function VerificationQueue() {
             (item as any).organization ||
             (item as any).organization_id
         );
-        if (isOrg && !filterCreatorOrg) return false;
-        if (!isOrg && !filterCreator) return false;
+        if (applicantType === 'creator' && isOrg) return false;
+        if (applicantType === 'org' && !isOrg) return false;
 
         const resolvedName = item.stage_name || item.identity?.stageName || item.legal_name || item.full_name || item.identity?.legalName || "Unknown Creator";
         const matchesSearch = resolvedName.toLowerCase().includes(searchTerm.toLowerCase());
@@ -240,26 +253,21 @@ export default function VerificationQueue() {
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Verification Queue</h1>
                     
-                    {/* Checkbox filters: Creator & Creator Org */}
+                    {/* Radio filters: Creator & Creator Org */}
                     <div className="flex items-center gap-4 mt-2">
-                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-                            <input
-                                type="checkbox"
-                                checked={filterCreator}
-                                onChange={(e) => setFilterCreator(e.target.checked)}
-                                className="w-3.5 h-3.5 rounded text-red-600 focus:ring-red-500 accent-red-600 cursor-pointer"
-                            />
-                            <span>Creator</span>
-                        </label>
-                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-                            <input
-                                type="checkbox"
-                                checked={filterCreatorOrg}
-                                onChange={(e) => setFilterCreatorOrg(e.target.checked)}
-                                className="w-3.5 h-3.5 rounded text-red-600 focus:ring-red-500 accent-red-600 cursor-pointer"
-                            />
-                            <span>Creator Org</span>
-                        </label>
+                        {(['creator', 'org'] as const).map((type) => (
+                            <label key={type} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                                <input
+                                    type="radio"
+                                    name="applicantType"
+                                    value={type}
+                                    checked={applicantType === type}
+                                    onChange={() => { setApplicantType(type); setFilterCategory('All'); }}
+                                    className="w-3.5 h-3.5 text-red-600 focus:ring-red-500 accent-red-600 cursor-pointer"
+                                />
+                                <span>{type === 'creator' ? 'Creator' : 'Creator Org'}</span>
+                            </label>
+                        ))}
                     </div>
 
                     <p className="text-slate-500 text-xs mt-1.5">
@@ -381,7 +389,7 @@ export default function VerificationQueue() {
 
             {/* Category Filters */}
             <div className="flex overflow-x-auto pb-2 scrollbar-none gap-2">
-                {CATEGORIES.map((cat) => (
+                {activeCategories.map((cat) => (
                     <button
                         key={cat}
                         onClick={() => setFilterCategory(cat)}
