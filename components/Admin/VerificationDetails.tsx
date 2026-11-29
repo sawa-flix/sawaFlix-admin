@@ -82,6 +82,7 @@ const supabase = createClient();
 export default function VerificationDetails({ id }: { id: string }) {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const applicantType: 'creator' | 'org' = searchParams.get('type') === 'org' ? 'org' : 'creator';
     const [data, setData] = useState<VerificationData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -130,8 +131,8 @@ export default function VerificationDetails({ id }: { id: string }) {
                 };
 
                 // Strategy 1: Path parameter (Standard)
-                console.log(`[Strategy 1] Fetching by Path: ${LIVEURL}/api/admin/verifications/${id}`);
-                let res = await fetch(`${LIVEURL}/api/admin/verifications/${id}`, { headers });
+                console.log(`[Strategy 1] Fetching by Path: ${LIVEURL}/api/admin/verifications/${id}?type=${applicantType}`);
+                let res = await fetch(`${LIVEURL}/api/admin/verifications/${id}?type=${applicantType}`, { headers });
                 
                 // Strategy 2: Query parameter (Fallback for some backend versions)
                 if (res.status === 404) {
@@ -188,23 +189,21 @@ export default function VerificationDetails({ id }: { id: string }) {
                 return;
             }
 
-            // Use the unified PUT /api/admin/verify endpoint on the Render backend
-            const statusMap: Record<string, string> = {
-                approve: 'approved',
-                reject: 'rejected',
-                info: 'info_requested',
+            const actionEndpointMap: Record<'approve' | 'reject' | 'info', string> = {
+                approve: 'approve',
+                reject: 'reject',
+                info: 'request-info',
             };
-            const url = `${LIVEURL}/api/admin/verify`;
+            const url = `${LIVEURL}/api/admin/verifications/${id}/${actionEndpointMap[type]}`;
             
             const res = await fetch(url, {
-                method: 'PUT',
+                method: 'POST',
                 headers: { 
                     'Authorization': `Bearer ${session.access_token}`,
                     'Content-Type': 'application/json' 
                 },
                 body: JSON.stringify({
-                    target_creator_id: id,
-                    status: statusMap[type],
+                    type: applicantType,
                     notes: feedback.trim() || (type === 'approve' ? 'Approved by admin' : `Action: ${type}`)
                 })
             });

@@ -118,9 +118,10 @@ export default function VerificationQueue() {
                 return;
             }
 
-            const statusParam = currentStatus === 'all' ? '' : `status=${currentStatus}`;
+            const typeParam = `type=${applicantType}`;
+            const statusParam = currentStatus === 'all' ? '' : `&status=${currentStatus}`;
             const categoryParam = filterCategory === 'All' ? '' : `&category=${encodeURIComponent(filterCategory)}`;
-            const res = await fetch(`${LIVEURL}/api/admin/verifications?${statusParam}${categoryParam}`, {
+            const res = await fetch(`${LIVEURL}/api/admin/verifications?${typeParam}${statusParam}${categoryParam}`, {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json'
@@ -157,7 +158,7 @@ export default function VerificationQueue() {
             fetchData(true);
         }, 30000);
         return () => clearInterval(pollInterval);
-    }, [currentStatus, filterCategory]);
+    }, [currentStatus, filterCategory, applicantType]);
 
     const filteredItems = items.filter(item => {
         // Track filtering: Creator vs Creator Org
@@ -210,11 +211,12 @@ export default function VerificationQueue() {
 
             const requests = Array.from(selectedIds).map(id => 
                 fetch(`${LIVEURL}/api/admin/verifications/${id}/approve`, {
-                    method: 'PUT',
+                    method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'application/json'
-                    }
+                    },
+                    body: JSON.stringify({ type: applicantType })
                 })
             );
 
@@ -505,7 +507,7 @@ export default function VerificationQueue() {
                                             </td>
                                             <td className="px-5 py-3.5 text-right">
                                                 <Link
-                                                    href={`/admin/verifications/${item.id}?name=${encodeURIComponent(resolvedName)}&category=${encodeURIComponent(item.category)}`}
+                                                    href={`/admin/verifications/${item.id}?type=${applicantType}&name=${encodeURIComponent(resolvedName)}&category=${encodeURIComponent(item.category)}`}
                                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition-all shadow-2xs cursor-pointer"
                                                 >
                                                     <Eye size={13} />
