@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
     Search,
@@ -61,6 +61,8 @@ const ORG_CATEGORIES = [
 
 export default function VerificationQueue() {
     const [items, setItems] = useState<VerificationItem[]>([]);
+    // Polls run from a stale closure, so compare against a ref instead of `items`.
+    const itemCountRef = useRef(0);
     const [currentStatus, setCurrentStatus] = useState<VerificationItem['status'] | 'all'>('pending');
     const [filterCategory, setFilterCategory] = useState('All');
     const [searchTerm, setSearchTerm] = useState('');
@@ -135,15 +137,16 @@ export default function VerificationQueue() {
             const data = await res.json();
             const fetchedItems = data.data || [];
 
-            if (isBackground && fetchedItems.length > items.length) {
-                const diff = fetchedItems.length - items.length;
+            if (isBackground && fetchedItems.length > itemCountRef.current) {
+                const diff = fetchedItems.length - itemCountRef.current;
+                const noun = applicantType === 'org' ? 'organization' : 'creator';
                 addNotification({
                     type: 'new_submission',
                     title: 'New Verification Requests',
-                    message: `${diff} new creator${diff > 1 ? 's have' : ' has'} applied for verification.`
+                    message: `${diff} new ${noun}${diff > 1 ? 's have' : ' has'} applied for verification.`
                 });
             }
-
+            itemCountRef.current = fetchedItems.length;
             setItems(fetchedItems);
         } catch (error) {
             if (!isBackground) setApiError('Network error. Please check your connection.');
@@ -264,7 +267,7 @@ export default function VerificationQueue() {
                                     name="applicantType"
                                     value={type}
                                     checked={applicantType === type}
-                                    onChange={() => { setApplicantType(type); setFilterCategory('All'); }}
+                                    onChange={() => { setApplicantType(type); setFilterCategory('All'); setSelectedIds(new Set()); }}
                                     className="w-3.5 h-3.5 text-red-600 focus:ring-red-500 accent-red-600 cursor-pointer"
                                 />
                                 <span>{type === 'creator' ? 'Creator' : 'Creator Org'}</span>

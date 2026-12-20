@@ -20,6 +20,7 @@ import {
 import { createClient } from '@/utils/supabase/client';
 import { getFriendlyError } from '@/utils/errorMessages';
 import { useAdminNotifications } from '@/contexts/AdminNotificationContext';
+import OrganizationApplicationDetails, { OrganizationApplication } from './OrganizationApplicationDetails';
 
 interface VerificationData {
     id: string;
@@ -135,7 +136,7 @@ export default function VerificationDetails({ id }: { id: string }) {
                 let res = await fetch(`${LIVEURL}/api/admin/verifications/${id}?type=${applicantType}`, { headers });
                 
                 // Strategy 2: Query parameter (Fallback for some backend versions)
-                if (res.status === 404) {
+                if (res.status === 404 && applicantType === 'creator') {
                     console.warn(`[Strategy 2] Path param failed. Retrying with Query param: ${LIVEURL}/api/admin/verifications?id=${id}`);
                     res = await fetch(`${LIVEURL}/api/admin/verifications?id=${id}`, { headers });
                 }
@@ -163,7 +164,7 @@ export default function VerificationDetails({ id }: { id: string }) {
         };
 
         if (id) fetchData();
-    }, [id]);
+    }, [id, applicantType]);
 
     const resolveName = (item: any) => {
         if (!item) return "Unknown Creator";
@@ -173,6 +174,10 @@ export default function VerificationDetails({ id }: { id: string }) {
     const handleAction = async (type: 'approve' | 'reject' | 'info') => {
         if ((type === 'reject' || type === 'info') && !feedback.trim()) {
             setToast({ message: 'Please enter a message before submitting.', type: 'error' });
+            return;
+        }
+        if ((type === 'reject' || type === 'info') && feedback.trim().length < 5) {
+            setToast({ message: 'Please enter at least 5 characters.', type: 'error' });
             return;
         }
 
@@ -210,20 +215,21 @@ export default function VerificationDetails({ id }: { id: string }) {
 
             if (!res.ok) {
                 const errData = await res.json().catch(() => ({}));
-                throw new Error(errData.message || `Failed to ${type} verification`);
+                throw new Error(errData.error || errData.message || `Failed to ${type} verification`);
             }
 
             // Sync with Global Admin Notifications
             const creatorName = resolveName(data);
+            const subject = applicantType === 'org' ? 'Organization' : 'Creator';
             addNotification({
                 type: type === 'approve' ? 'approved' : type === 'reject' ? 'rejected' : 'info',
-                title: type === 'approve' ? 'Creator Approved' : type === 'reject' ? 'Creator Rejected' : 'Info Requested',
+                title: type === 'approve' ? `${subject} Approved` : type === 'reject' ? `${subject} Rejected` : 'Info Requested',
                 message: `${creatorName} has been ${type === 'approve' ? 'approved' : type === 'reject' ? 'rejected' : 'sent a request for more info'}.`
             });
 
             // Local Toast & Optimistic UI
             if (type === 'approve') {
-                setToast({ message: 'Creator approved successfully! Redirecting...', type: 'success' });
+                setToast({ message: `${subject} approved successfully! Redirecting...`, type: 'success' });
                 if (data) setData({ ...data, status: 'approved' });
                 setTimeout(() => router.push('/admin'), 1500);
             } else if (type === 'reject') {
@@ -231,7 +237,7 @@ export default function VerificationDetails({ id }: { id: string }) {
                 if (data) setData({ ...data, status: 'rejected' });
                 setTimeout(() => router.push('/admin'), 1500);
             } else {
-                setToast({ message: 'Message sent to creator. Submission stays in queue.', type: 'success' });
+                setToast({ message: `Message sent to ${applicantType === 'org' ? 'the organization' : 'creator'}. Submission stays in queue.`, type: 'success' });
                 if (data) setData({ ...data, status: 'info_requested' });
             }
 
@@ -322,7 +328,7 @@ export default function VerificationDetails({ id }: { id: string }) {
                     <ArrowLeft size={20} />
                 </Link>
                 <div>
-                    <h1 className="text-2xl font-bold text-white">Verification Review</h1>
+                    <h1 className="text-2xl font-bold text-white">{applicantType === 'org' ? 'Organization Verification Review' : 'Verification Review'}</h1>
                 </div>
                 <div className="ml-auto">
                     <span className={`px-3 py-1 rounded-full text-sm font-medium border ${currentStatus.className}`}>
@@ -331,6 +337,9 @@ export default function VerificationDetails({ id }: { id: string }) {
                 </div>
             </div>
 
+            {applicantType === 'org' ? (
+                <OrganizationApplicationDetails data={data as unknown as OrganizationApplication} />
+            ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                 {/* Left Column: Identity & Professional */}
@@ -533,6 +542,7 @@ export default function VerificationDetails({ id }: { id: string }) {
                     </div>
                 </div>
             </div>
+            )}
 
             {/* Sticky Action Footer */}
             <div className="fixed bottom-0 left-0 right-0 lg:left-64 bg-gray-900/95 backdrop-blur border-t border-gray-800 p-4 z-40">
