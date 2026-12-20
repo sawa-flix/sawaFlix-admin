@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import { Building2, ExternalLink, FileText, Globe, User } from 'lucide-react';
+import { Building2, ExternalLink, FileText, Globe, MessageSquareText, User } from 'lucide-react';
 
 // Shape returned by GET /api/admin/verifications/:id?type=org (admin backend).
 export interface OrganizationApplication {
@@ -32,11 +32,28 @@ export interface OrganizationApplication {
 
 const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
 
+function SectionCard({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+    return (
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-6">
+            <h2 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <span className="text-slate-400">{icon}</span>
+                {title}
+            </h2>
+            {children}
+        </div>
+    );
+}
+
+function FieldLabel({ children }: { children: React.ReactNode }) {
+    return <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">{children}</span>;
+}
+
 function Field({ label, value }: { label: string; value?: React.ReactNode }) {
+    const empty = value === undefined || value === null || value === '';
     return (
         <div>
-            <label className="text-xs text-gray-500 block">{label}</label>
-            <div className="text-gray-300 break-words">{value || 'Not provided'}</div>
+            <FieldLabel>{label}</FieldLabel>
+            <div className={`mt-0.5 text-sm break-words ${empty ? 'text-slate-400' : 'text-slate-900'}`}>{empty ? 'Not provided' : value}</div>
         </div>
     );
 }
@@ -44,28 +61,29 @@ function Field({ label, value }: { label: string; value?: React.ReactNode }) {
 function DocumentLink({ label, url }: { label: string; url?: string | null }) {
     if (!url) {
         return (
-            <div className="flex items-center gap-3 p-4 bg-gray-800/40 rounded-lg border border-dashed border-gray-700">
-                <div className="p-2 bg-gray-700/40 rounded text-gray-500"><FileText size={20} /></div>
+            <div className="flex items-center gap-3 p-3.5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60">
+                <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-300 flex items-center justify-center shrink-0"><FileText size={16} /></div>
                 <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-400 truncate">{label}</p>
-                    <p className="text-xs text-gray-600">Not submitted</p>
+                    <p className="text-xs font-semibold text-slate-500 truncate">{label}</p>
+                    <p className="text-[11px] text-slate-400">Not submitted</p>
                 </div>
             </div>
         );
     }
+    const linkable = isHttpUrl(url);
     const content = (
         <>
-            <div className="p-2 bg-red-500/10 rounded text-red-500"><FileText size={20} /></div>
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><FileText size={16} /></div>
             <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{label}</p>
-                <p className="text-xs text-gray-500 truncate">{isHttpUrl(url) ? 'Click to open document' : url}</p>
+                <p className="text-xs font-semibold text-slate-900 truncate">{label}</p>
+                <p className="text-[11px] text-slate-400 truncate">{linkable ? 'Click to open document' : url}</p>
             </div>
-            {isHttpUrl(url) && <ExternalLink size={16} className="text-gray-500" />}
+            {linkable && <ExternalLink size={14} className="text-slate-400 shrink-0" />}
         </>
     );
-    const className = 'flex items-center gap-3 p-4 bg-gray-800 rounded-lg border border-gray-700 hover:bg-gray-700 transition-colors w-full text-left';
-    return isHttpUrl(url)
-        ? <a href={url} target="_blank" rel="noopener noreferrer" className={className}>{content}</a>
+    const className = 'flex items-center gap-3 p-3.5 bg-white rounded-2xl border border-slate-200 transition-colors w-full text-left';
+    return linkable
+        ? <a href={url} target="_blank" rel="noopener noreferrer" className={`${className} hover:bg-slate-50`}>{content}</a>
         : <div className={className}>{content}</div>;
 }
 
@@ -78,20 +96,11 @@ export default function OrganizationApplicationDetails({ data }: { data: Organiz
     return (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="space-y-6 lg:col-span-1">
-                <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
-                    <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                        <Building2 size={18} className="text-red-500" />
-                        Organization
-                    </h2>
+                <SectionCard icon={<Building2 size={16} />} title="Organization">
                     <div className="space-y-4">
-                        <Field label="Legal Name" value={<span className="text-white font-medium">{data.legal_name}</span>} />
+                        <Field label="Legal Name" value={data.legal_name} />
                         <Field label="Brand / Public Name" value={data.brand_name} />
-                        <div>
-                            <label className="text-xs text-gray-500 block">Organization Type</label>
-                            <div className="inline-block mt-1 px-3 py-1 rounded-full bg-red-600/10 text-red-500 text-sm font-medium border border-red-600/20">
-                                {data.organization_type || 'Unspecified'}
-                            </div>
-                        </div>
+                        <Field label="Organization Type" value={data.organization_type} />
                         <div className="grid grid-cols-2 gap-4">
                             <Field label="Country" value={data.primary_country} />
                             <Field label="Registration No." value={data.incorporation_number} />
@@ -99,77 +108,67 @@ export default function OrganizationApplicationDetails({ data }: { data: Organiz
                         <Field
                             label="Website"
                             value={data.website_url && isHttpUrl(data.website_url)
-                                ? <a href={data.website_url} target="_blank" rel="noopener noreferrer" className="text-red-400 hover:underline">{data.website_url}</a>
+                                ? <a href={data.website_url} target="_blank" rel="noopener noreferrer" className="text-red-600 hover:text-red-700 font-medium">{data.website_url}</a>
                                 : data.website_url}
                         />
-                        <Field label="Submitted" value={data.submitted_at ? new Date(data.submitted_at).toLocaleString() : undefined} />
+                        <Field label="Submitted" value={data.submitted_at ? new Date(data.submitted_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : undefined} />
                     </div>
-                </div>
+                </SectionCard>
 
-                <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
-                    <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                        <User size={18} className="text-red-500" />
-                        Authorized Representative
-                    </h2>
+                <SectionCard icon={<User size={16} />} title="Authorized Representative">
                     <div className="space-y-4">
-                        <Field label="Full Name" value={<span className="text-white font-medium">{data.representative_full_name}</span>} />
+                        <Field label="Full Name" value={data.representative_full_name} />
                         <Field label="Title" value={data.representative_title} />
                         <Field
                             label="Email"
                             value={data.representative_email
-                                ? <a href={`mailto:${data.representative_email}`} className="text-red-400 hover:underline">{data.representative_email}</a>
+                                ? <a href={`mailto:${data.representative_email}`} className="text-red-600 hover:text-red-700 font-medium">{data.representative_email}</a>
                                 : undefined}
                         />
                     </div>
-                </div>
+                </SectionCard>
             </div>
 
             <div className="space-y-6 lg:col-span-2">
-                <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
-                    <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                        <Globe size={18} className="text-red-500" />
-                        Profile & Portfolio
-                    </h2>
+                <SectionCard icon={<Globe size={16} />} title="Profile & Portfolio">
                     <div className="space-y-5">
                         <div>
-                            <label className="text-xs text-gray-500 block">Description</label>
-                            <div className="text-gray-300 text-sm mt-1 leading-relaxed whitespace-pre-line">{data.description || 'No description provided'}</div>
+                            <FieldLabel>Description</FieldLabel>
+                            <p className={`mt-0.5 text-sm leading-relaxed whitespace-pre-line ${data.description ? 'text-slate-900' : 'text-slate-400'}`}>
+                                {data.description || 'No description provided'}
+                            </p>
                         </div>
                         {data.sectors && data.sectors.length > 0 && (
                             <div>
-                                <label className="text-xs text-gray-500 block">Sectors</label>
-                                <div className="flex flex-wrap gap-2 mt-1">
+                                <FieldLabel>Sectors</FieldLabel>
+                                <div className="flex flex-wrap gap-1.5 mt-1">
                                     {data.sectors.map(sector => (
-                                        <span key={sector} className="px-2 py-0.5 rounded bg-gray-800 text-gray-300 text-xs border border-gray-700">{sector}</span>
+                                        <span key={sector} className="text-[11px] font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200/80">{sector}</span>
                                     ))}
                                 </div>
                             </div>
                         )}
                         <div>
-                            <label className="text-xs text-gray-500 block mb-2">Portfolio Links</label>
+                            <FieldLabel>Portfolio Links</FieldLabel>
                             {portfolio.length > 0 ? (
-                                <div className="flex flex-wrap gap-3">
+                                <div className="flex flex-wrap gap-2 mt-1.5">
                                     {portfolio.map((link, i) => (
                                         <a key={i} href={link.url} target="_blank" rel="noopener noreferrer"
-                                            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors border border-gray-700 max-w-full">
-                                            <ExternalLink size={14} className="shrink-0" />
-                                            <span className="text-sm truncate">{link.label}</span>
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors max-w-full">
+                                            <ExternalLink size={13} className="text-slate-400 shrink-0" />
+                                            <span className="truncate">{link.label}</span>
                                         </a>
                                     ))}
                                 </div>
                             ) : (
-                                <p className="text-gray-500 text-sm">No portfolio links submitted.</p>
+                                <p className="mt-0.5 text-sm text-slate-400">No portfolio links submitted.</p>
                             )}
                         </div>
                     </div>
-                </div>
+                </SectionCard>
 
-                <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
-                    <h2 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                        <FileText size={18} className="text-red-500" />
-                        Verification Documents
-                    </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SectionCard icon={<FileText size={16} />} title="Verification Documents">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <DocumentLink label="Certificate of Incorporation" url={data.certificate_of_incorporation_url} />
                         <DocumentLink label="Representative ID / Passport" url={data.representative_id_url} />
                         <DocumentLink label="Tax Certificate" url={data.tax_certificate_url} />
@@ -178,13 +177,12 @@ export default function OrganizationApplicationDetails({ data }: { data: Organiz
                             <DocumentLink key={url + i} label={`Rights Documentation ${rightsDocs.length > 1 ? i + 1 : ''}`.trim()} url={url} />
                         ))}
                     </div>
-                </div>
+                </SectionCard>
 
                 {data.review_notes && (
-                    <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
-                        <h2 className="text-sm font-semibold text-gray-400 mb-2 uppercase tracking-wider">Previous Review Notes</h2>
-                        <p className="text-gray-300 text-sm whitespace-pre-line">{data.review_notes}</p>
-                    </div>
+                    <SectionCard icon={<MessageSquareText size={16} />} title="Previous Review Notes">
+                        <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{data.review_notes}</p>
+                    </SectionCard>
                 )}
             </div>
         </div>
