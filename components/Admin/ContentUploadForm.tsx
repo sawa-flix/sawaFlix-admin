@@ -188,60 +188,60 @@ export default function ContentUploadForm({ onSaved }: { onSaved?: () => void })
     if (onSaved) onSaved();
   };
 
+  const inputClass = 'w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100 transition-all';
+  const labelClass = 'block text-xs font-semibold text-slate-700 mb-1.5';
+
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-      <div className="flex items-center space-x-3 mb-6">
-        <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-red-500">
-          <FileVideo size={22} />
+    <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-6">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600">
+          <FileVideo size={18} />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-white">Upload Curated Content</h2>
-          <p className="text-sm text-gray-400">Add YouTube links or upload native video files</p>
+          <h2 className="text-base font-bold text-slate-900">Upload Curated Content</h2>
+          <p className="text-xs text-slate-500">Add YouTube links or upload native video files</p>
         </div>
       </div>
 
       {success && (
-        <div className="mb-6 p-4 bg-green-500/10 border border-green-500/20 text-green-500 rounded-xl text-sm flex items-start space-x-2">
-          <Check className="shrink-0 mt-0.5" size={16} />
-          <span>Content has been saved successfully!</span>
+        <div className="mb-5 px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl text-xs font-semibold flex items-center gap-2">
+          <Check className="shrink-0" size={14} />
+          <span>Content has been saved successfully.</span>
         </div>
       )}
-      
+
       {error && (
-        <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-500 rounded-xl text-sm flex items-start space-x-2">
-          <span className="shrink-0 mt-0.5 font-bold">Error: </span>
+        <div className="mb-5 px-3.5 py-2.5 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs flex items-start gap-1.5">
+          <span className="font-semibold shrink-0">Error:</span>
           <span>{error}</span>
         </div>
       )}
 
       {/* Upload Type Toggle */}
-      <div className="flex space-x-4 mb-8 bg-gray-950 p-2 rounded-xl">
-        <button
-          onClick={() => { setUploadType('youtube'); setError(null); }}
-          className={`flex-1 flex items-center justify-center space-x-2 py-3 rounded-lg text-sm font-semibold transition-all ${
-            uploadType === 'youtube' ? 'bg-red-600 text-white shadow-lg' : 'text-gray-400 hover:text-white'
-          }`}
-        >
-          <Youtube size={18} />
-          <span>YouTube Link</span>
-        </button>
-        <button
-          onClick={() => { setUploadType('native'); setError(null); }}
-          className={`flex-1 flex items-center justify-center space-x-2 py-3 rounded-lg text-sm font-semibold transition-all ${
-            uploadType === 'native' ? 'bg-red-600 text-white shadow-lg' : 'text-gray-400 hover:text-white'
-          }`}
-        >
-          <UploadCloud size={18} />
-          <span>Native Upload</span>
-        </button>
+      <div className="inline-flex w-full sm:w-auto gap-1 mb-6 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        {([
+          { value: 'youtube', label: 'YouTube Link', icon: <Youtube size={15} /> },
+          { value: 'native', label: 'Native Upload', icon: <UploadCloud size={15} /> },
+        ] as const).map(opt => (
+          <button
+            key={opt.value}
+            onClick={() => { setUploadType(opt.value); setError(null); }}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              uploadType === opt.value ? 'bg-white text-slate-900 shadow-xs border border-slate-200' : 'text-slate-500 hover:text-slate-900 border border-transparent'
+            }`}
+          >
+            {opt.icon}
+            <span>{opt.label}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* URL or File Input based on mode */}
         {uploadType === 'youtube' ? (
           <div>
-            <label className="block text-sm font-semibold text-gray-300 mb-2">
-              1. YouTube URL <span className="text-red-500">*</span>
+            <label className={labelClass}>
+              YouTube URL <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <input
@@ -249,76 +249,77 @@ export default function ContentUploadForm({ onSaved }: { onSaved?: () => void })
                 placeholder="https://www.youtube.com/watch?v=..."
                 value={youtubeUrl}
                 onChange={handleUrlChange}
-                className="w-full bg-gray-950 border border-gray-800 focus:border-red-500 rounded-xl pl-11 pr-4 py-3 text-white text-sm focus:outline-none focus:ring-1 focus:ring-red-500 transition-all"
+                className={`${inputClass} pl-10`}
               />
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
-                {oembedLoading ? <Loader2 className="animate-spin" size={18} /> : <Youtube size={18} />}
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                {oembedLoading ? <Loader2 className="animate-spin" size={16} /> : <Youtube size={16} />}
               </div>
             </div>
 
             {/* Preview */}
             {youtubePreview && (
-              <div className="mt-4 rounded-xl overflow-hidden border border-gray-800 bg-[#1e1f22] max-w-lg shadow-2xl">
-                 <div className="p-4 border-l-[4px] border-l-[#ff0000] flex flex-col gap-3">
-                   <div>
-                     <a href={youtubeUrl} target="_blank" rel="noopener noreferrer" className="text-[#00a8fc] hover:underline font-bold text-base block mb-1">
-                       {youtubePreview.title}
-                     </a>
-                     <p className="text-xs text-gray-300">{youtubePreview.author_name}</p>
-                   </div>
-                   <img src={youtubePreview.thumbnail_url} alt="Thumbnail" className="w-full h-auto aspect-video object-cover rounded-lg" />
-                 </div>
+              <div className="mt-3 flex gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/60 max-w-lg">
+                <img src={youtubePreview.thumbnail_url} alt="Thumbnail" className="w-36 aspect-video object-cover rounded-xl border border-slate-200 shrink-0" />
+                <div className="min-w-0">
+                  <a href={youtubeUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-slate-900 hover:text-red-600 line-clamp-2">
+                    {youtubePreview.title}
+                  </a>
+                  <p className="text-xs text-slate-500 mt-0.5">{youtubePreview.author_name}</p>
+                </div>
               </div>
             )}
           </div>
         ) : (
           <div>
-            <label className="block text-sm font-semibold text-gray-300 mb-2">
-              1. Select Video File (MP4) <span className="text-red-500">*</span>
+            <label className={labelClass}>
+              Video File (MP4) <span className="text-red-500">*</span>
             </label>
-            <div className="w-full bg-gray-950 border border-gray-800 border-dashed hover:border-red-500 rounded-xl px-4 py-8 text-center transition-all">
-               <input
-                 type="file"
-                 accept="video/mp4,video/x-m4v,video/*"
-                 onChange={handleFileChange}
-                 className="hidden"
-                 id="file-upload"
-               />
-               <label htmlFor="file-upload" className="cursor-pointer flex flex-col items-center justify-center">
-                 <UploadCloud size={32} className="text-gray-400 mb-3" />
-                 <span className="text-white font-medium bg-gray-800 px-4 py-2 rounded-lg mb-2 hover:bg-gray-700">Browse Files</span>
-                 <span className="text-sm text-gray-500">
-                   {videoFile ? videoFile.name : 'No file selected yet'}
-                 </span>
-               </label>
-            </div>
+            <input
+              type="file"
+              accept="video/mp4,video/x-m4v,video/*"
+              onChange={handleFileChange}
+              className="hidden"
+              id="file-upload"
+            />
+            <label
+              htmlFor="file-upload"
+              className="cursor-pointer w-full flex flex-col items-center justify-center bg-slate-50/60 border border-dashed border-slate-300 hover:border-red-300 hover:bg-red-50/30 rounded-2xl px-4 py-8 text-center transition-all"
+            >
+              <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center mb-3">
+                <UploadCloud size={20} />
+              </div>
+              <span className="text-xs font-semibold text-slate-700 bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl hover:bg-slate-50">Browse Files</span>
+              <span className="text-xs text-slate-500 mt-2">
+                {videoFile ? videoFile.name : 'No file selected yet'}
+              </span>
+            </label>
           </div>
         )}
 
-        {/* 2. Title Override */}
+        {/* Title */}
         <div>
-          <label className="block text-sm font-semibold text-gray-300 mb-2">
-            2. Content Display Title <span className="text-red-500">*</span>
+          <label className={labelClass}>
+            Display Title <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
-            placeholder="Display Title on the platform"
+            placeholder="Title shown on the platform"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full bg-gray-950 border border-gray-800 focus:border-red-500 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-1 focus:ring-red-500 transition-all"
+            className={inputClass}
           />
         </div>
 
-        {/* 3. Categorization */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Categorization */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-sm font-semibold text-gray-300 mb-2">
+            <label className={labelClass}>
               Category <span className="text-red-500">*</span>
             </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as any)}
-              className="w-full bg-gray-950 border border-gray-800 focus:border-red-500 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-1 focus:ring-red-500 transition-all"
+              className={`${inputClass} cursor-pointer`}
             >
               <option value="Music">Music</option>
               <option value="Video">Video</option>
@@ -328,7 +329,7 @@ export default function ContentUploadForm({ onSaved }: { onSaved?: () => void })
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-300 mb-2">
+            <label className={labelClass}>
               Genre <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -337,48 +338,48 @@ export default function ContentUploadForm({ onSaved }: { onSaved?: () => void })
                 placeholder="e.g. Makossa, Gospel"
                 value={genre}
                 onChange={(e) => setGenre(e.target.value)}
-                className="w-full bg-gray-950 border border-gray-800 focus:border-red-500 rounded-xl pl-10 pr-4 py-3 text-white text-sm focus:outline-none focus:ring-1 focus:ring-red-500 transition-all"
+                className={`${inputClass} pl-9`}
               />
-              <Tags size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
+              <Tags size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-300 mb-2">
+            <label className={labelClass}>
               Region Tag <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
-                className="w-full bg-gray-950 border border-gray-800 focus:border-red-500 rounded-xl pl-10 pr-4 py-3 text-white text-sm focus:outline-none focus:ring-1 focus:ring-red-500 transition-all"
+                className={`${inputClass} pl-9 cursor-pointer`}
               >
                 {REGIONS.map(r => (
                   <option key={r} value={r}>{r}</option>
                 ))}
               </select>
-              <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
+              <MapPin size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
           </div>
         </div>
 
         {/* Buttons */}
-        <div className="flex flex-col sm:flex-row justify-end items-center gap-4 pt-4 border-t border-gray-800">
+        <div className="flex flex-col sm:flex-row justify-end items-center gap-2 pt-5 border-t border-slate-100">
           <button
             onClick={() => handleSubmit('draft')}
             disabled={saving}
-            className="w-full sm:w-auto px-6 py-3 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white font-medium rounded-xl text-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             Save as Draft
           </button>
           <button
             onClick={() => handleSubmit('published')}
             disabled={saving}
-            className="w-full sm:w-auto px-8 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-sm transition-all duration-200 shadow-lg shadow-red-900/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center space-x-2"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {saving ? (
               <>
-                <Loader2 className="animate-spin" size={16} />
+                <Loader2 className="animate-spin" size={14} />
                 <span>{uploadType === 'native' ? 'Uploading...' : 'Saving...'}</span>
               </>
             ) : (

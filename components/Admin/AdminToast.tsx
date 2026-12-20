@@ -38,31 +38,33 @@ export default function AdminToast() {
           info: Info
         }[n.type];
 
-        const colors = {
-          approved: 'text-green-500 border-green-500/20 bg-green-900/40',
-          rejected: 'text-red-500 border-red-500/20 bg-red-900/40',
-          new_submission: 'text-yellow-500 border-yellow-500/20 bg-yellow-900/40',
-          new_user: 'text-blue-500 border-blue-500/20 bg-blue-900/40',
-          info: 'text-gray-400 border-gray-700 bg-gray-900/80'
+        const tone = {
+          approved: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+          rejected: 'bg-rose-50 text-rose-600 border-rose-200',
+          new_submission: 'bg-amber-50 text-amber-600 border-amber-200',
+          new_user: 'bg-sky-50 text-sky-600 border-sky-200',
+          info: 'bg-slate-100 text-slate-500 border-slate-200'
         }[n.type];
 
         return (
           <div
             key={id}
-            className={`flex items-start gap-4 p-4 rounded-xl border backdrop-blur-md shadow-2xl transition-all duration-300 transform animate-in slide-in-from-right-10 pointer-events-auto ${colors} w-80`}
+            role="status"
+            className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 bg-white shadow-lg transition-all duration-300 animate-in slide-in-from-right-10 pointer-events-auto w-80"
           >
-            <div className="mt-1 shrink-0">
-              <Icon size={20} />
+            <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${tone}`}>
+              <Icon size={16} />
             </div>
-            <div className="flex-1 min-w-0">
-              <h4 className="text-sm font-bold text-white mb-1 line-clamp-1">{n.title}</h4>
-              <p className="text-xs text-gray-300 line-clamp-2">{n.message}</p>
+            <div className="flex-1 min-w-0 pt-0.5">
+              <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{n.title}</h4>
+              <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{n.message}</p>
             </div>
             <button
               onClick={() => setVisibleQueue(prev => prev.filter(vid => vid !== id))}
-              className="mt-1 opacity-50 hover:opacity-100 transition-opacity"
+              aria-label="Dismiss notification"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
             >
-              <X size={14} className="text-white" />
+              <X size={14} />
             </button>
           </div>
         );
