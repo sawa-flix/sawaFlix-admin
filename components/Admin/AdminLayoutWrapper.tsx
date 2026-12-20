@@ -7,6 +7,7 @@ import { SawaflixLoader } from '@/components/SawaflixLogo';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import { checkAdminRole } from '@/app/actions/auth';
+import { getStudioAccess } from '@/app/actions/studio';
 import { check2FAStatus, signOutAdmin } from '@/services/authService';
 
 /**
@@ -50,6 +51,13 @@ const AdminLayoutWrapper = ({ children }: { children: React.ReactNode }) => {
             const { role, error } = await checkAdminRole(user.id);
 
             if (role !== 'admin') {
+                // Organization members belong in the Studio, not the admin portal.
+                const studio = await getStudioAccess();
+                if (studio.organizations.length > 0) {
+                    setAuthState('denied');
+                    router.replace('/studio');
+                    return;
+                }
                 await signOutAdmin();
                 setAuthState('denied');
                 const message = error || 'Access denied. This portal is restricted to administrators only.';

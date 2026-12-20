@@ -111,10 +111,12 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   };
 
-  // 1. Not logged in — redirect to /login (admin-only, so all routes are protected)
+  // 1. Not logged in — redirect to the matching sign-in page (every route is protected).
+  //    Organization Studio (/studio) has its own sign-in for approved organization members.
   if (!user) {
-    if (pathname === '/login' || pathname === '/favicon.ico') return supabaseResponse;
-    const redirectUrl = new URL('/login', request.url);
+    if (pathname === '/login' || pathname === '/studio/login' || pathname === '/favicon.ico') return supabaseResponse;
+    const isStudio = pathname === '/studio' || pathname.startsWith('/studio/');
+    const redirectUrl = new URL(isStudio ? '/studio/login' : '/login', request.url);
     redirectUrl.searchParams.set('redirectedFrom', pathname);
     if (isDev) console.log(`No user, redirecting to login from ${pathname}.`);
     return redirectWithCookies(redirectUrl);
