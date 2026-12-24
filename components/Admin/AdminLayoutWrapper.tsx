@@ -35,6 +35,7 @@ const AdminLayoutWrapper = ({ children }: { children: React.ReactNode }) => {
 
             if (role !== 'admin') {
                 console.log("AdminLayoutWrapper: Role is not admin (" + role + "), signing out and redirecting");
+                await fetch('/api/2fa/clear', { method: 'POST' }).catch(() => {});
                 await supabase.auth.signOut();
                 router.push('/login?error=Access+denied.+This+portal+is+restricted+to+administrators+only.');
                 return;
