@@ -2,20 +2,26 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { getFriendlyError } from '@/utils/errorMessages';
 import { checkAdminRole } from '@/app/actions/auth';
-import { Mail, Lock, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ShieldCheck, ArrowRight, KeyRound } from 'lucide-react';
 import { SawaflixLoader } from '@/components/SawaflixLogo';
 
 const supabase = createClient();
 
+// Only this app's /api/2fa/set route needs these — session-check (used by
+// middleware) and otp/request+verify (used below) talk to the admin backend
+// directly, matching how the rest of this app calls it (see adminContentService.ts).
+const ADMIN_API_URL = process.env.NEXT_PUBLIC_ADMIN_BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'https://sawaflix-admin-backend.onrender.com';
+
 function LoginContent() {
   const searchParams = useSearchParams();
   const urlError = searchParams.get('error');
+  const otpRequiredParam = searchParams.get('otpRequired') === '1';
   const [error, setError] = useState<string | null>(urlError ? getFriendlyError(urlError) : null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [email, setEmail] = useState('');
@@ -25,7 +31,138 @@ function LoginContent() {
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  // --- Email OTP step (required for every admin login, every provider) ---
+  const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const router = useRouter();
+
+  const startResendCooldown = () => {
+    setResendCooldown(30);
+    if (cooldownTimer.current) clearInterval(cooldownTimer.current);
+    cooldownTimer.current = setInterval(() => {
+      setResendCooldown((prev) => {
+        if (prev <= 1 && cooldownTimer.current) {
+          clearInterval(cooldownTimer.current);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimer.current) clearInterval(cooldownTimer.current);
+    };
+  }, []);
+
+  const requestOtp = async (): Promise<boolean> => {
+    setOtpError(null);
+    setIsSendingOtp(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) {
+        setError('Your session expired — please sign in again.');
+        setStep('credentials');
+        return false;
+      }
+
+      const res = await fetch(`${ADMIN_API_URL}/api/admin/auth/otp/request`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 429) {
+        // Already sent recently — not an error, just don't resend yet.
+        startResendCooldown();
+        return true;
+      }
+      if (!res.ok) {
+        setOtpError(data?.error || 'Could not send verification code. Please try again.');
+        return false;
+      }
+
+      setOtpEmail(data?.email || email);
+      startResendCooldown();
+      return true;
+    } catch (err) {
+      console.error('OTP request error:', err);
+      setOtpError('Could not reach the verification service. Please try again.');
+      return false;
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  // Arrived here via middleware redirect (?otpRequired=1): the Supabase
+  // session already exists from a prior login (password or Google) — go
+  // straight to the OTP step instead of asking for credentials again.
+  useEffect(() => {
+    if (!otpRequiredParam) return;
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) return; // no session at all — stay on credentials
+      setStep('otp');
+      await requestOtp();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otpRequiredParam]);
+
+  const handleVerifyOtp = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setOtpError(null);
+    setIsVerifyingOtp(true);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) {
+        setError('Your session expired — please sign in again.');
+        setStep('credentials');
+        return;
+      }
+
+      const res = await fetch(`${ADMIN_API_URL}/api/admin/auth/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ code: otpCode }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data?.sessionToken) {
+        setOtpError(data?.error || 'Verification failed. Please try again.');
+        return;
+      }
+
+      // Persist the verified session as this app's own httpOnly cookie so
+      // middleware can check it on every subsequent request.
+      await fetch('/api/2fa/set', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: data.sessionToken }),
+      });
+
+      setSuccessMessage('Verified! Opening dashboard...');
+      setIsRedirecting(true);
+      setTimeout(() => {
+        window.location.href = '/admin';
+      }, 400);
+    } catch (err) {
+      console.error('OTP verify error:', err);
+      setOtpError('Could not verify the code. Please try again.');
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setError(null);
@@ -77,12 +214,10 @@ function LoginContent() {
         throw new Error('Access denied. Admin privileges required.');
       }
 
-      setSuccessMessage('Admin login verified, opening dashboard...');
-      setIsRedirecting(true);
-      
-      setTimeout(() => {
-        window.location.href = '/admin';
-      }, 500);
+      setSuccessMessage('Password verified — sending your verification code...');
+      setStep('otp');
+      await requestOtp();
+      setIsLoading(false);
 
     } catch (err: any) {
       console.error('Login error:', err);
@@ -135,7 +270,7 @@ function LoginContent() {
             )}
           </div>
 
-          {!isRedirecting && (
+          {!isRedirecting && step === 'credentials' && (
             <div className="space-y-4">
               <form onSubmit={handleFormSubmit} className="space-y-4">
                 {/* Email Field */}
@@ -257,6 +392,68 @@ function LoginContent() {
                 )}
                 <span>Sign in with Google</span>
               </button>
+            </div>
+          )}
+
+          {!isRedirecting && step === 'otp' && (
+            <div className="space-y-4">
+              <div className="text-center">
+                <div className="inline-flex p-3 rounded-2xl bg-slate-50 border border-slate-200/80 mb-3">
+                  <KeyRound size={22} className="text-slate-700" />
+                </div>
+                <p className="text-sm text-slate-600">
+                  Enter the 6-digit code sent to{' '}
+                  <strong className="text-slate-900">{otpEmail || email || 'your email'}</strong>
+                </p>
+              </div>
+
+              {otpError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-medium text-center animate-in fade-in">
+                  {otpError}
+                </div>
+              )}
+
+              <form onSubmit={handleVerifyOtp} className="space-y-4">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  autoFocus
+                  placeholder="000000"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full py-3 px-4 bg-white border border-slate-200 rounded-xl text-slate-900 text-center text-2xl font-bold tracking-[0.5em] placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition-all"
+                  required
+                  disabled={isVerifyingOtp}
+                />
+
+                <button
+                  type="submit"
+                  disabled={isVerifyingOtp || otpCode.length !== 6}
+                  className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isVerifyingOtp ? 'Verifying...' : 'Verify & Continue'}
+                </button>
+              </form>
+
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => { setStep('credentials'); setOtpCode(''); setOtpError(null); }}
+                  className="text-slate-500 hover:text-slate-700 cursor-pointer"
+                >
+                  Use a different account
+                </button>
+                <button
+                  type="button"
+                  onClick={requestOtp}
+                  disabled={isSendingOtp || resendCooldown > 0}
+                  className="text-slate-700 font-semibold hover:text-slate-900 disabled:text-slate-300 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : isSendingOtp ? 'Sending...' : 'Resend code'}
+                </button>
+              </div>
             </div>
           )}
 

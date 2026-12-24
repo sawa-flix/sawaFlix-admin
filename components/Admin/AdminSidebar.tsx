@@ -67,6 +67,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
 
   const handleSignOut = async () => {
     const supabase = createClient();
+    await fetch('/api/2fa/clear', { method: 'POST' }).catch(() => {});
     await supabase.auth.signOut();
     window.location.href = '/login';
   };

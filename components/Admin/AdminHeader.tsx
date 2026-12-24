@@ -49,6 +49,7 @@ const AdminHeader = ({ sidebarOpen, toggleSidebar }: { sidebarOpen: boolean; tog
 
   const handleSignOut = async () => {
     const supabase = createClient();
+    await fetch('/api/2fa/clear', { method: 'POST' }).catch(() => {});
     await supabase.auth.signOut();
     window.location.href = '/login';
   };

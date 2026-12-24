@@ -120,5 +120,41 @@ export async function updateSession(request: NextRequest) {
     return redirectWithCookies(redirectUrl);
   }
 
+  // 2. Logged in via Supabase, but has this browser completed email-OTP
+  // verification for this login? Every admin session must pass this once —
+  // a valid Supabase cookie alone is not enough to reach /admin/**.
+  if (pathname !== '/login') {
+    const otpValid = await hasValidAdminOtpSession(request);
+    if (!otpValid) {
+      const redirectUrl = new URL('/login', request.url);
+      redirectUrl.searchParams.set('otpRequired', '1');
+      if (isDev) console.log(`No valid 2FA session, redirecting to login from ${pathname}.`);
+      return redirectWithCookies(redirectUrl);
+    }
+  }
+
   return supabaseResponse;
+}
+
+const ADMIN_2FA_COOKIE = 'sawaflix_admin_2fa';
+const ADMIN_BACKEND_URL = process.env.NEXT_PUBLIC_ADMIN_BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'https://sawaflix-admin-backend.onrender.com';
+
+async function hasValidAdminOtpSession(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get(ADMIN_2FA_COOKIE)?.value;
+  if (!token) return false;
+
+  try {
+    const res = await fetch(`${ADMIN_BACKEND_URL}/api/admin/auth/otp/session-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data?.valid === true;
+  } catch (err) {
+    console.error('[Middleware] 2FA session check failed:', err);
+    // Fail closed: a broken check must not grant access.
+    return false;
+  }
 }
