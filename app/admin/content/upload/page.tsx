@@ -6,6 +6,7 @@ import { FileSelector } from '@/components/upload/FileSelector';
 import { useDirectUpload } from '@/hooks/useDirectUpload';
 import { MetadataForm, MetadataFormData } from '@/components/upload/MetadataForm';
 import { CategoryFields, CategoryFormData } from '@/components/upload/CategoryFields';
+import { ReelsStep, ReelsStepData } from '@/components/upload/ReelsStep';
 import { ReviewCard } from '@/components/upload/ReviewCard';
 import CloudflareUploadsFeed from '@/components/upload/CloudflareUploadsFeed';
 import { Clock, CheckCircle2, Users, Activity, TrendingUp } from 'lucide-react';
@@ -16,7 +17,7 @@ export default function UploadContentPage() {
   // Wizard State
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
-  const [metadata, setMetadata] = useState<Partial<MetadataFormData & CategoryFormData>>({});
+  const [metadata, setMetadata] = useState<Partial<MetadataFormData & CategoryFormData & ReelsStepData>>({});
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   
   // Upload Hook
@@ -35,6 +36,11 @@ export default function UploadContentPage() {
   const handleCategorySubmit = (data: CategoryFormData) => {
     setMetadata((prev) => ({ ...prev, ...data }));
     setStep(4);
+  };
+
+  const handleReelsSubmit = (data: ReelsStepData) => {
+    setMetadata((prev) => ({ ...prev, ...data }));
+    setStep(5);
   };
 
   const handlePublish = async () => {
@@ -57,7 +63,8 @@ export default function UploadContentPage() {
     { num: 1, label: 'Select File' },
     { num: 2, label: 'Basic Info' },
     { num: 3, label: 'Category' },
-    { num: 4, label: 'Review' },
+    { num: 4, label: 'Reels' },
+    { num: 5, label: 'Review' },
   ];
 
   const renderStepContent = () => {
@@ -66,29 +73,37 @@ export default function UploadContentPage() {
         return <FileSelector onFileAccepted={handleFileAccepted} />;
       case 2:
         return (
-          <MetadataForm 
-            initialData={metadata as Partial<MetadataFormData>} 
-            onNext={handleMetadataSubmit} 
-            onBack={() => setStep(1)} 
+          <MetadataForm
+            initialData={metadata as Partial<MetadataFormData>}
+            onNext={handleMetadataSubmit}
+            onBack={() => setStep(1)}
           />
         );
       case 3:
         return (
-          <CategoryFields 
-            initialData={metadata as Partial<CategoryFormData>} 
-            onNext={handleCategorySubmit} 
-            onBack={() => setStep(2)} 
+          <CategoryFields
+            initialData={metadata as Partial<CategoryFormData>}
+            onNext={handleCategorySubmit}
+            onBack={() => setStep(2)}
           />
         );
       case 4:
         return (
-          <ReviewCard 
+          <ReelsStep
+            file={file}
+            onNext={handleReelsSubmit}
+            onBack={() => setStep(3)}
+          />
+        );
+      case 5:
+        return (
+          <ReviewCard
             file={file}
             metadata={metadata}
             status={status}
             progress={progress}
             error={error}
-            onBack={() => setStep(3)}
+            onBack={() => setStep(4)}
             onPublish={handlePublish}
             onReset={handleReset}
           />
