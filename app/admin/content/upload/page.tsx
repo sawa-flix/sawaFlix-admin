@@ -9,38 +9,78 @@ import { CategoryFields, CategoryFormData } from '@/components/upload/CategoryFi
 import { ReelsStep, ReelsStepData } from '@/components/upload/ReelsStep';
 import { ReviewCard } from '@/components/upload/ReviewCard';
 import CloudflareUploadsFeed from '@/components/upload/CloudflareUploadsFeed';
+import { UploadTypeStep, UploadType } from '@/components/upload/UploadTypeStep';
+import { SeriesDetailsForm, SeriesDetailsFormData } from '@/components/upload/SeriesDetailsForm';
 import { Clock, CheckCircle2, Users, Activity, TrendingUp } from 'lucide-react';
+
+type StepKey = 'type' | 'series' | 'file' | 'info' | 'category' | 'reels' | 'review';
+
+const STEP_LABELS: Record<StepKey, string> = {
+  type: 'Type',
+  series: 'Series',
+  file: 'Select File',
+  info: 'Basic Info',
+  category: 'Category',
+  reels: 'Reels',
+  review: 'Review',
+};
+
+// An episode needs a Series/Season/Episode step right after choosing the
+// upload type; a plain movie/video skips straight to the file picker.
+function stepKeysFor(uploadType: UploadType | null): StepKey[] {
+  const base: StepKey[] = ['type', 'file', 'info', 'category', 'reels', 'review'];
+  if (uploadType === 'episode') {
+    return ['type', 'series', 'file', 'info', 'category', 'reels', 'review'];
+  }
+  return base;
+}
 
 export default function UploadContentPage() {
   const router = useRouter();
-  
+
   // Wizard State
   const [step, setStep] = useState(1);
+  const [uploadType, setUploadType] = useState<UploadType | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [metadata, setMetadata] = useState<Partial<MetadataFormData & CategoryFormData & ReelsStepData>>({});
+  const [metadata, setMetadata] = useState<Partial<MetadataFormData & CategoryFormData & ReelsStepData & SeriesDetailsFormData>>({});
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  
+
   // Upload Hook
   const { isUploading, progress, error, status, startUpload } = useDirectUpload();
 
+  const stepKeys = stepKeysFor(uploadType);
+  const currentKey = stepKeys[step - 1] ?? 'type';
+  const goTo = (key: StepKey, keys: StepKey[] = stepKeys) => setStep(Math.max(1, keys.indexOf(key) + 1));
+
+  const handleTypeSelect = (type: UploadType) => {
+    setUploadType(type);
+    const nextKeys = stepKeysFor(type);
+    goTo(type === 'episode' ? 'series' : 'file', nextKeys);
+  };
+
+  const handleSeriesSubmit = (data: SeriesDetailsFormData) => {
+    setMetadata((prev) => ({ ...prev, ...data }));
+    goTo('file');
+  };
+
   const handleFileAccepted = (selectedFile: File) => {
     setFile(selectedFile);
-    setStep(2);
+    goTo('info');
   };
 
   const handleMetadataSubmit = (data: MetadataFormData) => {
     setMetadata((prev) => ({ ...prev, ...data }));
-    setStep(3);
+    goTo('category');
   };
 
   const handleCategorySubmit = (data: CategoryFormData) => {
     setMetadata((prev) => ({ ...prev, ...data }));
-    setStep(4);
+    goTo('reels');
   };
 
   const handleReelsSubmit = (data: ReelsStepData) => {
     setMetadata((prev) => ({ ...prev, ...data }));
-    setStep(5);
+    goTo('review');
   };
 
   const handlePublish = async () => {
@@ -56,46 +96,51 @@ export default function UploadContentPage() {
   const handleReset = () => {
     setFile(null);
     setMetadata({});
+    setUploadType(null);
     setStep(1);
   };
 
-  const steps = [
-    { num: 1, label: 'Select File' },
-    { num: 2, label: 'Basic Info' },
-    { num: 3, label: 'Category' },
-    { num: 4, label: 'Reels' },
-    { num: 5, label: 'Review' },
-  ];
+  const steps = stepKeys.map((key, i) => ({ num: i + 1, label: STEP_LABELS[key] }));
 
   const renderStepContent = () => {
-    switch (step) {
-      case 1:
+    switch (currentKey) {
+      case 'type':
+        return <UploadTypeStep value={uploadType} onNext={handleTypeSelect} />;
+      case 'series':
+        return (
+          <SeriesDetailsForm
+            initialData={metadata}
+            onNext={handleSeriesSubmit}
+            onBack={() => goTo('type')}
+          />
+        );
+      case 'file':
         return <FileSelector onFileAccepted={handleFileAccepted} />;
-      case 2:
+      case 'info':
         return (
           <MetadataForm
             initialData={metadata as Partial<MetadataFormData>}
             onNext={handleMetadataSubmit}
-            onBack={() => setStep(1)}
+            onBack={() => goTo('file')}
           />
         );
-      case 3:
+      case 'category':
         return (
           <CategoryFields
             initialData={metadata as Partial<CategoryFormData>}
             onNext={handleCategorySubmit}
-            onBack={() => setStep(2)}
+            onBack={() => goTo('info')}
           />
         );
-      case 4:
+      case 'reels':
         return (
           <ReelsStep
             file={file}
             onNext={handleReelsSubmit}
-            onBack={() => setStep(3)}
+            onBack={() => goTo('category')}
           />
         );
-      case 5:
+      case 'review':
         return (
           <ReviewCard
             file={file}
@@ -103,7 +148,7 @@ export default function UploadContentPage() {
             status={status}
             progress={progress}
             error={error}
-            onBack={() => setStep(4)}
+            onBack={() => goTo('reels')}
             onPublish={handlePublish}
             onReset={handleReset}
           />
