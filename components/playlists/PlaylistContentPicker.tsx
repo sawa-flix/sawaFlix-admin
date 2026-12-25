@@ -1,28 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, Plus, ChevronUp, ChevronDown, X, Film, Upload, ArrowUpRight } from 'lucide-react';
+import { Search, Plus, ChevronUp, ChevronDown, X, Film, Upload, ArrowUpRight, AlertTriangle, RefreshCw } from 'lucide-react';
+import { getAdminContent, AdminContent } from '@/services/adminContentService';
+import { SawaflixLoader } from '@/components/SawaflixLogo';
 
-export interface PickableContent {
-  id: string;
-  title: string;
-  category: string;
-  duration: string;
-  thumbnailColor: string;
-}
-
-// TODO(backend): stand-in for GET /api/admin/content?status=published — the
-// Playlist builder should let an admin pull from everything already
-// uploaded, not just what they make in this session.
-const MOCK_CONTENT: PickableContent[] = [
-  { id: 'c1', title: 'Ancestral Masks of the Grassfields — Ep. 1', category: 'Culture', duration: '14:02', thumbnailColor: '#C2572B' },
-  { id: 'c2', title: 'Ancestral Masks of the Grassfields — Ep. 2', category: 'Culture', duration: '13:40', thumbnailColor: '#C2572B' },
-  { id: 'c3', title: 'Royal Drums of Bamum — Ep. 1', category: 'Culture', duration: '16:21', thumbnailColor: '#D4A017' },
-  { id: 'c4', title: 'Mbororo Seasonal Migration (Documentary)', category: 'Documentary', duration: '22:10', thumbnailColor: '#10B981' },
-  { id: 'c5', title: 'Highlanders of Oku — Ep. 1', category: 'Culture', duration: '15:55', thumbnailColor: '#4F46E5' },
-  { id: 'c6', title: 'Voices of the Sahel: A Music Journey', category: 'Music', duration: '18:33', thumbnailColor: '#E50914' },
-];
+const PALETTE = ['#C2572B', '#D4A017', '#10B981', '#4F46E5', '#E50914'];
+const colorFor = (id: string) => PALETTE[Math.abs([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0)) % PALETTE.length];
 
 interface PlaylistContentPickerProps {
   selectedIds: string[];
@@ -31,12 +16,28 @@ interface PlaylistContentPickerProps {
 
 export function PlaylistContentPicker({ selectedIds, onChange }: PlaylistContentPickerProps) {
   const [search, setSearch] = useState('');
+  const [content, setContent] = useState<AdminContent[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
-  const selectedItems = selectedIds
-    .map((id) => MOCK_CONTENT.find((c) => c.id === id))
-    .filter((c): c is PickableContent => Boolean(c));
+  const loadContent = async () => {
+    setStatus('loading');
+    try {
+      const items = await getAdminContent();
+      setContent(items);
+      setStatus('ready');
+    } catch (err) {
+      console.error('Failed to load content for playlist picker:', err);
+      setStatus('error');
+    }
+  };
 
-  const availableItems = MOCK_CONTENT.filter(
+  useEffect(() => {
+    loadContent();
+  }, []);
+
+  const byId = new Map(content.map((c) => [c.id, c]));
+  const selectedItems = selectedIds.map((id) => byId.get(id)).filter((c): c is AdminContent => Boolean(c));
+  const availableItems = content.filter(
     (c) => !selectedIds.includes(c.id) && c.title.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -81,12 +82,12 @@ export function PlaylistContentPicker({ selectedIds, onChange }: PlaylistContent
             {selectedItems.map((item, i) => (
               <li key={item.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
                 <span className="text-xs font-bold text-slate-400 w-5 text-center shrink-0">{i + 1}</span>
-                <div className="w-12 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: item.thumbnailColor + '22' }}>
-                  <Film size={13} style={{ color: item.thumbnailColor }} />
+                <div className="w-12 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: colorFor(item.id) + '22' }}>
+                  <Film size={13} style={{ color: colorFor(item.id) }} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
-                  <p className="text-[10px] text-slate-400">{item.category} &middot; {item.duration}</p>
+                  <p className="text-[10px] text-slate-400">{item.category}</p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer">
@@ -114,35 +115,59 @@ export function PlaylistContentPicker({ selectedIds, onChange }: PlaylistContent
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search uploaded content..."
-            className="w-full bg-slate-50 border border-slate-200 focus:border-slate-400 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
+            disabled={status !== 'ready'}
+            className="w-full bg-slate-50 border border-slate-200 focus:border-slate-400 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-900 focus:outline-none transition-all placeholder:text-slate-400 disabled:opacity-60"
           />
         </div>
-        <ul className="space-y-1.5 max-h-72 overflow-y-auto">
-          {availableItems.length === 0 ? (
-            <li className="text-xs text-slate-400 italic text-center py-4">
-              {search ? 'No matches.' : 'Everything is already in this playlist.'}
-            </li>
-          ) : (
-            availableItems.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors">
-                <div className="w-12 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: item.thumbnailColor + '22' }}>
-                  <Film size={13} style={{ color: item.thumbnailColor }} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
-                  <p className="text-[10px] text-slate-400">{item.category} &middot; {item.duration}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => add(item.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-red-300 hover:bg-red-50 hover:text-red-600 text-slate-600 text-[11px] font-semibold transition-colors shrink-0 cursor-pointer"
-                >
-                  <Plus size={12} /> Add
-                </button>
+
+        {status === 'loading' && (
+          <div className="py-8 flex justify-center">
+            <SawaflixLoader size={32} text="Loading uploaded content..." />
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="py-8 text-center">
+            <AlertTriangle className="mx-auto text-rose-400 mb-2" size={22} />
+            <p className="text-xs text-slate-500 mb-3">Couldn&apos;t load your uploaded content.</p>
+            <button
+              type="button"
+              onClick={loadContent}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <RefreshCw size={12} /> Retry
+            </button>
+          </div>
+        )}
+
+        {status === 'ready' && (
+          <ul className="space-y-1.5 max-h-72 overflow-y-auto">
+            {availableItems.length === 0 ? (
+              <li className="text-xs text-slate-400 italic text-center py-4">
+                {search ? 'No matches.' : content.length === 0 ? 'No uploaded content yet — upload a video first.' : 'Everything is already in this playlist.'}
               </li>
-            ))
-          )}
-        </ul>
+            ) : (
+              availableItems.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors">
+                  <div className="w-12 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: colorFor(item.id) + '22' }}>
+                    <Film size={13} style={{ color: colorFor(item.id) }} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
+                    <p className="text-[10px] text-slate-400">{item.category}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => add(item.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-red-300 hover:bg-red-50 hover:text-red-600 text-slate-600 text-[11px] font-semibold transition-colors shrink-0 cursor-pointer"
+                  >
+                    <Plus size={12} /> Add
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        )}
       </div>
     </div>
   );

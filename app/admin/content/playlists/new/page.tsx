@@ -2,11 +2,13 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Sparkles, Palette, ListVideo, BellRing } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Sparkles, Palette, ListVideo, BellRing, Loader2, AlertTriangle } from 'lucide-react';
 import { PlaylistBrandForm, PlaylistBrandValue, ACCENT_COLORS } from '@/components/playlists/PlaylistBrandForm';
 import { PlaylistLivePreview } from '@/components/playlists/PlaylistLivePreview';
 import { PlaylistContentPicker } from '@/components/playlists/PlaylistContentPicker';
 import { PlaylistNotifyForm, PlaylistNotifyValue } from '@/components/playlists/PlaylistNotifyForm';
+import { uploadPlaylistCover, createPlaylist, updatePlaylist, publishPlaylist } from '@/services/playlistService';
 
 type TabKey = 'brand' | 'content' | 'notify';
 
@@ -17,7 +19,10 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ size
 ];
 
 export default function NewPlaylistPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>('brand');
+  const [submitState, setSubmitState] = useState<'idle' | 'pending' | 'error'>('idle');
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [brand, setBrand] = useState<PlaylistBrandValue>({
     title: '',
     description: '',
@@ -39,7 +44,40 @@ export default function NewPlaylistPage() {
   const updateBrand = (patch: Partial<PlaylistBrandValue>) => setBrand((prev) => ({ ...prev, ...patch }));
   const updateNotify = (patch: Partial<PlaylistNotifyValue>) => setNotify((prev) => ({ ...prev, ...patch }));
 
-  const canCreate = brand.title.trim().length > 0 && Boolean(brand.coverUrl);
+  const canCreate = brand.title.trim().length > 0 && Boolean(brand.coverUrl) && submitState !== 'pending';
+
+  const handleCreate = async () => {
+    if (!brand.coverFile || submitState === 'pending') return;
+    setSubmitState('pending');
+    setSubmitError(null);
+    try {
+      const coverKey = await uploadPlaylistCover(brand.coverFile);
+      const playlist = await createPlaylist({
+        title: brand.title.trim(),
+        description: brand.description.trim() || undefined,
+        theme: brand.theme,
+        accentColor: brand.accentColor,
+        visibility: brand.visibility,
+        coverKey,
+      });
+      await updatePlaylist(playlist.id, {
+        contentIds,
+        notify: {
+          enabled: notify.enabled,
+          mode: notify.mode,
+          scheduledAt: notify.mode === 'scheduled' && notify.scheduledAt ? new Date(notify.scheduledAt).toISOString() : undefined,
+          title: notify.title.trim() || undefined,
+          message: notify.message.trim() || undefined,
+        },
+      });
+      await publishPlaylist(playlist.id);
+      router.push('/admin/content/playlists');
+    } catch (err) {
+      console.error('Failed to create playlist:', err);
+      setSubmitError(err instanceof Error ? err.message : 'Something went wrong creating this playlist.');
+      setSubmitState('error');
+    }
+  };
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24">
@@ -125,10 +163,15 @@ export default function NewPlaylistPage() {
       {/* Sticky action bar */}
       <div className="fixed bottom-0 left-0 right-0 lg:left-64 bg-white/95 backdrop-blur-sm border-t border-slate-200 px-4 sm:px-8 py-4 z-30">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
-          <p className="text-[11px] text-slate-400">
-            {canCreate ? `Ready — ${contentIds.length} ${contentIds.length === 1 ? 'video' : 'videos'} added.` : 'Add a cover image and a title to continue.'}
+          <p className={`text-[11px] flex items-center gap-1.5 ${submitState === 'error' ? 'text-rose-500' : 'text-slate-400'}`}>
+            {submitState === 'error' && <AlertTriangle size={12} />}
+            {submitState === 'error'
+              ? submitError
+              : canCreate
+              ? `Ready — ${contentIds.length} ${contentIds.length === 1 ? 'video' : 'videos'} added.`
+              : 'Add a cover image and a title to continue.'}
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <Link
               href="/admin/content/playlists"
               className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold transition-colors"
@@ -137,10 +180,12 @@ export default function NewPlaylistPage() {
             </Link>
             <button
               type="button"
+              onClick={handleCreate}
               disabled={!canCreate}
-              className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-              Create Playlist
+              {submitState === 'pending' && <Loader2 size={13} className="animate-spin" />}
+              {submitState === 'pending' ? 'Creating...' : 'Create Playlist'}
             </button>
           </div>
         </div>
