@@ -26,13 +26,15 @@ const STEP_LABELS: Record<StepKey, string> = {
 };
 
 // An episode needs a Series/Season/Episode step right after choosing the
-// upload type; a plain movie/video skips straight to the file picker.
+// upload type, and SKIPS the per-video Category step entirely — category
+// (and the cultural taxonomy within it) belongs to the series, captured
+// once in SeriesDetailsForm, not re-asked for every episode. A plain
+// movie/video has no series to inherit from, so it keeps Category.
 function stepKeysFor(uploadType: UploadType | null): StepKey[] {
-  const base: StepKey[] = ['type', 'file', 'info', 'category', 'reels', 'review'];
   if (uploadType === 'episode') {
-    return ['type', 'series', 'file', 'info', 'category', 'reels', 'review'];
+    return ['type', 'series', 'file', 'info', 'reels', 'review'];
   }
-  return base;
+  return ['type', 'file', 'info', 'category', 'reels', 'review'];
 }
 
 export default function UploadContentPage() {
@@ -70,7 +72,7 @@ export default function UploadContentPage() {
 
   const handleMetadataSubmit = (data: MetadataFormData) => {
     setMetadata((prev) => ({ ...prev, ...data }));
-    goTo('category');
+    goTo(uploadType === 'episode' ? 'reels' : 'category');
   };
 
   const handleCategorySubmit = (data: CategoryFormData) => {
@@ -137,7 +139,7 @@ export default function UploadContentPage() {
           <ReelsStep
             file={file}
             onNext={handleReelsSubmit}
-            onBack={() => goTo('category')}
+            onBack={() => goTo(uploadType === 'episode' ? 'info' : 'category')}
           />
         );
       case 'review':

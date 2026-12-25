@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { X, Plus } from 'lucide-react';
 
-const CATEGORIES = ['Culture', 'Music', 'Sport', 'Comedy', 'News', 'Geography/Nature'] as const;
+export const CATEGORIES = ['Culture', 'Music', 'Sport', 'Comedy', 'News', 'Geography/Nature'] as const;
 
 // Launch values from Carol's specs
 export const TRIBE_OR_ETHNIC_GROUPS = [

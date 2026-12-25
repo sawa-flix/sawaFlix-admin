@@ -12,7 +12,6 @@ const metadataSchema = z.object({
   }),
   visibility: z.enum(['Public', 'Unlisted', 'Private']),
   age_restriction: z.boolean(),
-  is_reel: z.boolean().optional(),
   tags: z.array(z.string()).max(10, 'Maximum of 10 tags allowed')
 });
 
@@ -42,7 +41,6 @@ export const MetadataForm: React.FC<MetadataFormProps> = ({ initialData, onNext,
       language: initialData.language || 'English',
       visibility: initialData.visibility || 'Public',
       age_restriction: initialData.age_restriction || false,
-      is_reel: initialData.is_reel || false,
       tags: initialData.tags || [],
     },
     mode: 'onChange'
@@ -155,32 +153,6 @@ export const MetadataForm: React.FC<MetadataFormProps> = ({ initialData, onNext,
                 <input
                   type="checkbox"
                   checked={field.value}
-                  onChange={field.onChange}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-900"></div>
-              </label>
-            )}
-          />
-        </div>
-
-        {/* Is Reel / Short Video Toggle */}
-        <div className="w-full mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-slate-900">Is Reel / Short Video?</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">Reel / Shorts</span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">Enable if video is to be published as reel on the user feed.</p>
-          </div>
-          <Controller
-            name="is_reel"
-            control={control}
-            render={({ field }) => (
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={field.value || false}
                   onChange={field.onChange}
                   className="sr-only peer"
                 />

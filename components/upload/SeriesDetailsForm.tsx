@@ -2,6 +2,7 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { CATEGORIES } from './CategoryFields';
 
 // Field names deliberately match two existing contracts so this doesn't
 // need remapping later:
@@ -9,8 +10,16 @@ import { z } from 'zod';
 //    episodeTitle) — components/Movie/types.ts
 //  - the proposed managed_seasons.season_number / managed_episodes
 //    (episode_number, title) schema in sawaflix-app/docs/movie-page-design.md
+//
+// `category` lives here, once per series, instead of in the per-episode
+// CategoryFields step — a series has one cultural classification (tribe,
+// region, event type, etc.), and re-asking every episode to re-select it
+// was the single biggest source of redundant fields admins were hitting.
+// The deep taxonomy fields themselves stay in CategoryFields for
+// standalone movies/videos, where there's no series to inherit from.
 const seriesDetailsSchema = z.object({
   seriesTitle: z.string().trim().min(1, 'Series title is required').max(100),
+  category: z.enum(CATEGORIES, { message: 'Required' }),
   seasonNumber: z.number().int('Season must be a whole number').min(1, 'Season must be 1 or higher'),
   episodeNumber: z.number().int('Episode must be a whole number').min(1, 'Episode must be 1 or higher'),
   episodeTitle: z.string().trim().min(1, 'Episode title is required').max(100),
@@ -47,6 +56,7 @@ export const SeriesDetailsForm: React.FC<SeriesDetailsFormProps> = ({
     resolver: zodResolver(seriesDetailsSchema),
     defaultValues: {
       seriesTitle: initialData.seriesTitle || '',
+      category: initialData.category || 'Culture',
       seasonNumber: initialData.seasonNumber || 1,
       episodeNumber: initialData.episodeNumber || 1,
       episodeTitle: initialData.episodeTitle || '',
@@ -85,6 +95,22 @@ export const SeriesDetailsForm: React.FC<SeriesDetailsFormProps> = ({
             Matches an existing series automatically, or starts a new one if it&apos;s not in the list.
           </p>
           {errors.seriesTitle && <p className="text-[11px] text-rose-500 mt-1">{errors.seriesTitle.message}</p>}
+        </div>
+
+        {/* Category — asked once per series, not per episode */}
+        <div>
+          <label className="text-xs font-semibold text-slate-700 block mb-1.5">Category *</label>
+          <select
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm focus:border-slate-400 focus:ring-2 focus:ring-slate-900/10 focus:outline-none transition-all cursor-pointer"
+            {...register('category')}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <p className="text-[11px] text-slate-400 mt-1">
+            Applies to every episode in this series — you won&apos;t be asked again per episode.
+          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
