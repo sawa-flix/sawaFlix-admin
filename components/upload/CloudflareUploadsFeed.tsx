@@ -279,9 +279,9 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
   const totalPages = Math.ceil(processedItems.length / pageSize) || 1;
 
   const formatDate = (dateStr?: string) => {
-    if (!dateStr) return 'Aug 22, 2026 10:30 AM';
+    if (!dateStr) return 'Unknown date';
     const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return 'Aug 22, 2026 10:30 AM';
+    if (isNaN(date.getTime())) return 'Unknown date';
     return date.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -319,10 +319,8 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
               {processedItems.length} {processedItems.length === 1 ? 'file' : 'files'}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Contains uploaded videos in draft</span>
-            <span className="text-red-500 font-bold bg-red-50 px-1.5 py-0.5 rounded text-[11px] border border-red-100">Drafts</span>
+          <p className="text-xs text-slate-500 mt-1">
+            Everything you&apos;ve uploaded — drafts waiting to publish and content already live on the feed.
           </p>
         </div>
 
@@ -428,7 +426,7 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
 
               {/* Table Body */}
               <tbody className="divide-y divide-slate-100">
-                {paginatedItems.map((item, idx) => {
+                {paginatedItems.map((item) => {
                   const isAudio = checkIsAudio(item);
                   const mediaUrl = getMediaUrl(item);
                   const isSelected = selectedIds.has(item.id);
@@ -536,17 +534,19 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
                             <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60">
                               {isAudio ? 'Audio' : 'Video'}
                             </span>
-                            <span className="text-[10px] font-medium text-slate-500 bg-slate-100/70 px-2 py-0.5 rounded-md border border-slate-200/50">
-                              {item.genre || (idx % 2 === 0 ? 'General' : 'BTS')}
-                            </span>
+                            {item.genre && (
+                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100/70 px-2 py-0.5 rounded-md border border-slate-200/50">
+                                {item.genre}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
 
                       {/* Category */}
                       <td className="py-3.5 px-4">
-                        <span className="font-semibold text-slate-800 text-xs">
-                          {item.category || (idx === 0 ? 'Music' : idx === 1 ? 'Comedy' : 'Entertainment')}
+                        <span className={`font-semibold text-xs ${item.category ? 'text-slate-800' : 'text-slate-400 italic'}`}>
+                          {item.category || 'Uncategorized'}
                         </span>
                       </td>
 
@@ -565,15 +565,13 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
                             className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
                               isPublished
                                 ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20'
-                                : idx === 1
-                                ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20'
                                 : 'bg-amber-500/10 text-amber-700 border-amber-500/20'
                             }`}
                           >
-                            {isPublished ? 'Published' : idx === 1 ? 'Ready' : 'Draft'}
+                            {isPublished ? 'Published' : 'Draft'}
                           </span>
                           <p className="text-[10px] text-slate-400 mt-0.5">
-                            {isPublished ? 'Live on feed' : idx === 1 ? 'Updated 1h ago' : 'Updated 2m ago'}
+                            {isPublished ? 'Live on feed' : 'Not yet published'}
                           </p>
                         </div>
                       </td>
