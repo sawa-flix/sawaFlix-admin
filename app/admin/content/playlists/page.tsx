@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ListMusic, Plus, Play, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
+import { Plus, Play } from 'lucide-react';
 
 export default function ContentPlaylistsPage() {
   const [playlists] = useState([
@@ -17,9 +18,12 @@ export default function ContentPlaylistsPage() {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Curated Playlists</h1>
           <p className="text-xs text-slate-500 mt-1">Manage editorial collections and featured mixes shown to users.</p>
         </div>
-        <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer">
+        <Link
+          href="/admin/content/playlists/new"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
+        >
           <Plus size={15} /> Create Playlist
-        </button>
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
