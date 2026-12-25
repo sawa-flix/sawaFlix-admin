@@ -2,12 +2,22 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, Sparkles, Palette, ListVideo, BellRing } from 'lucide-react';
 import { PlaylistBrandForm, PlaylistBrandValue, ACCENT_COLORS } from '@/components/playlists/PlaylistBrandForm';
 import { PlaylistLivePreview } from '@/components/playlists/PlaylistLivePreview';
 import { PlaylistContentPicker } from '@/components/playlists/PlaylistContentPicker';
+import { PlaylistNotifyForm, PlaylistNotifyValue } from '@/components/playlists/PlaylistNotifyForm';
+
+type TabKey = 'brand' | 'content' | 'notify';
+
+const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
+  { key: 'brand', label: 'Brand & Details', icon: Palette },
+  { key: 'content', label: 'Add Content', icon: ListVideo },
+  { key: 'notify', label: 'Notify Users', icon: BellRing },
+];
 
 export default function NewPlaylistPage() {
+  const [activeTab, setActiveTab] = useState<TabKey>('brand');
   const [brand, setBrand] = useState<PlaylistBrandValue>({
     title: '',
     description: '',
@@ -18,8 +28,16 @@ export default function NewPlaylistPage() {
     coverUrl: null,
   });
   const [contentIds, setContentIds] = useState<string[]>([]);
+  const [notify, setNotify] = useState<PlaylistNotifyValue>({
+    enabled: true,
+    mode: 'now',
+    scheduledAt: '',
+    title: '',
+    message: '',
+  });
 
   const updateBrand = (patch: Partial<PlaylistBrandValue>) => setBrand((prev) => ({ ...prev, ...patch }));
+  const updateNotify = (patch: Partial<PlaylistNotifyValue>) => setNotify((prev) => ({ ...prev, ...patch }));
 
   const canCreate = brand.title.trim().length > 0 && Boolean(brand.coverUrl);
 
@@ -44,14 +62,14 @@ export default function NewPlaylistPage() {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Build a themed collection — a culture, a movie series, an artist — with its own look.
+            Build a themed collection — a culture, a movie series, an artist — with its own look and launch moment.
           </p>
         </div>
       </div>
 
-      {/* Studio layout: sticky live preview + scrolling builder. A
-          materially different shape from the upload wizard's centered
-          linear stepper, on purpose — this is a workspace, not a pipeline. */}
+      {/* Studio layout: sticky live preview + tabbed builder. A materially
+          different shape from the upload wizard's centered linear stepper,
+          on purpose — this is a workspace, not a pipeline. */}
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
         <div className="lg:sticky lg:top-24 bg-slate-50/60 border border-slate-200/70 rounded-3xl p-5">
           <PlaylistLivePreview
@@ -66,9 +84,41 @@ export default function NewPlaylistPage() {
           />
         </div>
 
-        <div className="space-y-6">
-          <PlaylistBrandForm value={brand} onChange={updateBrand} />
-          <PlaylistContentPicker selectedIds={contentIds} onChange={setContentIds} />
+        <div className="space-y-5">
+          {/* Tab bar */}
+          <div className="flex items-center gap-1.5 bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xs">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    isActive ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+                  }`}
+                >
+                  <Icon size={14} />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  {tab.key === 'content' && contentIds.length > 0 && (
+                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>
+                      {contentIds.length}
+                    </span>
+                  )}
+                  {tab.key === 'notify' && notify.enabled && (
+                    <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-red-500'}`} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeTab === 'brand' && <PlaylistBrandForm value={brand} onChange={updateBrand} />}
+          {activeTab === 'content' && <PlaylistContentPicker selectedIds={contentIds} onChange={setContentIds} />}
+          {activeTab === 'notify' && (
+            <PlaylistNotifyForm value={notify} onChange={updateNotify} accentColor={brand.accentColor} playlistTitle={brand.title} />
+          )}
         </div>
       </div>
 
