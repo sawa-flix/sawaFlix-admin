@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { UserCheck, Sparkles, CheckCircle2, Search, ExternalLink } from 'lucide-react';
+import { UserCheck, CheckCircle2, Search, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 
 export default function AdminCreatorsPage() {

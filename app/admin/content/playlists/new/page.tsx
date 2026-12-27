@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Sparkles, Palette, ListVideo, BellRing, Loader2, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Palette, ListVideo, BellRing, Loader2, AlertTriangle } from 'lucide-react';
 import { PlaylistBrandForm, PlaylistBrandValue, ACCENT_COLORS } from '@/components/playlists/PlaylistBrandForm';
 import { PlaylistLivePreview } from '@/components/playlists/PlaylistLivePreview';
 import { PlaylistContentPicker } from '@/components/playlists/PlaylistContentPicker';
@@ -95,8 +95,8 @@ export default function NewPlaylistPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight font-montserrat">New Playlist</h1>
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">
-              <Sparkles size={10} /> Playlist Studio
+            <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wide text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">
+              Playlist Studio
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">

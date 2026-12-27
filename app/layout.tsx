@@ -5,14 +5,14 @@ import { AdminNotificationProvider } from '../contexts/AdminNotificationContext'
 export const metadata: Metadata = {
   metadataBase: new URL('https://admin.sawaflix.com'),
   title: {
-    default: 'SawaFlix Admin | Management Portal',
-    template: '%s | SawaFlix Admin',
+    default: 'SawaFlix Creator | Management Portal',
+    template: '%s | SawaFlix Creator',
   },
   description:
-    'SawaFlix Administration and Verification Portal. Manage creators, verify applications, and monitor platform metrics.',
+    'SawaFlix Creator and Verification Portal. Manage creators, verify applications, and monitor platform metrics.',
   keywords: [
     'SawaFlix',
-    'Admin Panel',
+    'Creator Panel',
     'Creator Verification',
     'Content Management',
   ],

@@ -2,8 +2,8 @@ import React from 'react';
 import AdminLayoutWrapper from '../../components/Admin/AdminLayoutWrapper';
 
 export const metadata = {
-    title: 'Admin Portal | SawaFlix',
-    description: 'SawaFlix Administration and Verification Portal',
+    title: 'Creator Portal | SawaFlix',
+    description: 'SawaFlix Creator and Verification Portal',
 };
 
 import { redirect } from 'next/navigation';

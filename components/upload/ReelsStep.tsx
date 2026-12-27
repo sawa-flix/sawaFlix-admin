@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sparkles, Film, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Film, ArrowLeft, ArrowRight } from 'lucide-react';
 import { SawaflixLoader } from '@/components/SawaflixLogo';
 import { generateFilmstrip } from '@/utils/videoFilmstrip';
 import { ReelEditor, ReelCut } from './ReelEditor';
@@ -146,7 +146,7 @@ export function ReelsStep({ file, onNext, onBack }: ReelsStepProps) {
     <div className="space-y-5">
       <div className="flex items-center gap-2.5">
         <div className="w-9 h-9 rounded-xl bg-red-50 text-red-500 flex items-center justify-center shrink-0">
-          <Sparkles size={16} />
+          <Film size={16} />
         </div>
         <div>
           <h3 className="text-sm font-bold text-slate-900">Review your reels</h3>

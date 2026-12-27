@@ -60,7 +60,7 @@ const AdminLayoutWrapper = ({ children }: { children: React.ReactNode }) => {
     if (isVerifying) {
         return (
             <div className="min-h-screen bg-[#F8F9FB] flex items-center justify-center">
-                <SawaflixLoader size={64} text="Verifying Admin Access..." />
+                <SawaflixLoader size={64} text="Verifying Creator Access..." />
             </div>
         );
     }

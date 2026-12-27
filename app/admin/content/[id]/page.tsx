@@ -26,9 +26,8 @@ import {
   Eye, 
   ThumbsUp, 
   MessageSquare, 
-  TrendingUp, 
-  Sparkles, 
-  Clock, 
+  TrendingUp,
+  Clock,
   HardDrive, 
   Tag, 
   User, 
@@ -825,7 +824,7 @@ export default function VideoDetailsPage() {
           {/* Recommendation Engine Card - LIGHT STUDIO THEME */}
           <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 shadow-xs text-slate-900 relative overflow-hidden">
             <div className="absolute -top-4 -right-4 p-8 text-slate-100 pointer-events-none">
-              <Sparkles size={110} />
+              <TrendingUp size={110} />
             </div>
 
             <div className="flex items-center justify-between mb-4 relative z-10">

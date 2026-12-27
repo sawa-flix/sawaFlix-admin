@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Loader2  from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 export default function Home() {
   const router = useRouter();
@@ -17,7 +17,7 @@ export default function Home() {
           {/* Loading state while redirecting */}
           <div className="w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full" />
         </div>
-        <p className="text-gray-400 font-medium">Redirecting to Admin Portal...</p>
+        <p className="text-gray-400 font-medium">Redirecting to Creator Portal...</p>
       </div>
     </div>
   );

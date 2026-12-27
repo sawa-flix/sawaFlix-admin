@@ -198,7 +198,7 @@ function LoginContent() {
 
       if (role !== 'admin') {
         await supabase.auth.signOut();
-        throw new Error('Access denied. Admin privileges required.');
+        throw new Error('Access denied. Creator privileges required.');
       }
 
       setSuccessMessage('Password verified — sending your verification code...');
@@ -231,7 +231,7 @@ function LoginContent() {
                 className="w-10 h-10 object-contain" 
               />
             </div>
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">SawaFlix Admin</h1>
+            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">SawaFlix Creator</h1>
             <p className="text-xs text-slate-500 mt-1">Management & Verification Portal</p>
           </div>
 
@@ -263,7 +263,7 @@ function LoginContent() {
                 {/* Email Field */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Admin Email Address
+                    Creator Email Address
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -272,7 +272,7 @@ function LoginContent() {
                     <input
                       type="email"
                       name="email"
-                      placeholder="admin@sawaflix.com"
+                      placeholder="creator@sawaflix.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition-all shadow-2xs"

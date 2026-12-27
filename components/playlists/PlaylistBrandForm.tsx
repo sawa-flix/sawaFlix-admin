@@ -149,7 +149,7 @@ export function PlaylistBrandForm({ value, onChange }: PlaylistBrandFormProps) {
           >
             <option value="public">Public (Visible to all users)</option>
             <option value="unlisted">Unlisted (Link only)</option>
-            <option value="private">Private (Admin only)</option>
+            <option value="private">Private (Creator only)</option>
           </select>
         </div>
       </div>

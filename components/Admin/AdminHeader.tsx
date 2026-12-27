@@ -174,8 +174,15 @@ const AdminHeader = ({ sidebarOpen, toggleSidebar }: { sidebarOpen: boolean; tog
                     unoptimized
                   />
                 ) : (
-                  <div className="w-full h-full bg-slate-800 text-white font-bold text-xs flex items-center justify-center">
-                    {(userProfile?.username || currentUser?.email || 'A').charAt(0).toUpperCase()}
+                  <div className="w-full h-full bg-slate-900 flex items-center justify-center p-1">
+                    <Image
+                      src="/loaderLogo.png"
+                      alt="SawaFlix"
+                      width={24}
+                      height={24}
+                      unoptimized
+                      className="object-contain"
+                    />
                   </div>
                 )}
               </div>
@@ -184,7 +191,7 @@ const AdminHeader = ({ sidebarOpen, toggleSidebar }: { sidebarOpen: boolean; tog
                   {currentUser?.email || userProfile?.username || 'iwstechnical7@gmail.com'}
                 </span>
                 <span className="text-[10px] font-semibold text-red-500 leading-tight">
-                  Super Admin
+                  Creator
                 </span>
               </div>
               <ChevronDown size={13} className={`hidden sm:block text-slate-400 transition-transform ${showProfileMenu ? 'rotate-180' : ''}`} />
@@ -193,7 +200,7 @@ const AdminHeader = ({ sidebarOpen, toggleSidebar }: { sidebarOpen: boolean; tog
             {showProfileMenu && (
               <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
                 <div className="px-4 py-2.5 border-b border-slate-100">
-                  <p className="text-xs font-bold text-slate-900">{userProfile?.username || 'Super Admin'}</p>
+                  <p className="text-xs font-bold text-slate-900">{userProfile?.username || 'Creator'}</p>
                   <p className="text-[11px] text-slate-500 truncate">{currentUser?.email || 'authenticated'}</p>
                 </div>
                 <button
