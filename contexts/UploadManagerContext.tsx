@@ -39,6 +39,12 @@ interface UploadManagerContextValue {
   resumeUpload: (sessionId: string, file?: File) => Promise<void>;
   cancelUpload: (sessionId: string) => Promise<void>;
   dismissUpload: (sessionId: string) => Promise<void>;
+  // Increments every time an upload finishes successfully. A page showing content
+  // lists (e.g. the Uploaded Media feed) can watch this to know when to refetch —
+  // without it, a background upload that completes while you're on a different page
+  // never gets reflected until you manually refresh, since nothing else tells an
+  // already-mounted list to reload.
+  completionTick: number;
 }
 
 const UploadManagerContext = createContext<UploadManagerContextValue | null>(null);
@@ -64,6 +70,7 @@ function getVideoDuration(file: File): Promise<number> {
 
 export function UploadManagerProvider({ children }: { children: React.ReactNode }) {
   const [uiMap, setUiMap] = useState<Record<string, UploadUiState>>({});
+  const [completionTick, setCompletionTick] = useState(0);
   const controllersRef = useRef<Record<string, AbortController>>({});
   const filesRef = useRef<Record<string, File>>({});
   const { addNotification } = useAdminNotifications();
@@ -180,6 +187,7 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
         session.status = 'completed';
         await saveSession(session);
         patch(sessionId, { status: 'completed', progressBytes: session.fileSize });
+        setCompletionTick((t) => t + 1);
         addNotification({
           type: 'approved',
           title: 'Upload complete',
@@ -318,6 +326,7 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
     resumeUpload,
     cancelUpload,
     dismissUpload,
+    completionTick,
   };
 
   return <UploadManagerContext.Provider value={value}>{children}</UploadManagerContext.Provider>;

@@ -113,32 +113,84 @@ function DonutChart({ segments, size = 140 }: { segments: { value: number; color
   );
 }
 
+// Buckets ISO timestamps into day-counts for the last `days` days (oldest first),
+// so trend charts reflect what actually happened instead of Math.random() noise.
+function bucketByDay(timestamps: string[], days: number): number[] {
+  const buckets = new Array(days).fill(0);
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const dayMs = 24 * 60 * 60 * 1000;
+  for (const ts of timestamps) {
+    const t = new Date(ts).getTime();
+    const dayIndex = days - 1 - Math.floor((todayStart - new Date(new Date(t).getFullYear(), new Date(t).getMonth(), new Date(t).getDate()).getTime()) / dayMs);
+    if (dayIndex >= 0 && dayIndex < days) buckets[dayIndex] += 1;
+  }
+  return buckets;
+}
+
+function weekOverWeekChange(timestamps: string[]): { pct: number; positive: boolean } | null {
+  const now = Date.now();
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  let thisWeek = 0;
+  let lastWeek = 0;
+  for (const ts of timestamps) {
+    const age = now - new Date(ts).getTime();
+    if (age <= weekMs) thisWeek += 1;
+    else if (age <= weekMs * 2) lastWeek += 1;
+  }
+  if (lastWeek === 0) return thisWeek > 0 ? { pct: 100, positive: true } : null;
+  const pct = ((thisWeek - lastWeek) / lastWeek) * 100;
+  return { pct: Math.round(pct * 10) / 10, positive: pct >= 0 };
+}
+
 export default function AdminAnalyticsPage() {
   const [contentCount, setContentCount] = useState(0);
   const [userCount, setUserCount] = useState(0);
+  const [totalViews, setTotalViews] = useState(0);
+  const [verifiedCount, setVerifiedCount] = useState(0);
   const [categoryData, setCategoryData] = useState<{ name: string; count: number }[]>([]);
+  const [contentTrend, setContentTrend] = useState<number[]>(new Array(14).fill(0));
+  const [userTrendData, setUserTrendData] = useState<number[]>(new Array(14).fill(0));
+  const [weeklyUploads, setWeeklyUploads] = useState<number[]>(new Array(7).fill(0));
+  const [contentChange, setContentChange] = useState<{ pct: number; positive: boolean } | null>(null);
+  const [userChange, setUserChange] = useState<{ pct: number; positive: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchRealData = async () => {
       try {
-        // Fetch real content count
         const { count: cCount } = await supabase.from('contents').select('*', { count: 'exact', head: true });
         setContentCount(cCount || 0);
 
-        // Fetch real users count
         const { count: uCount } = await supabase.from('users').select('*', { count: 'exact', head: true });
         setUserCount(uCount || 0);
 
-        // Fetch category breakdown
-        const { data: contents } = await supabase.from('contents').select('category');
+        const { count: vCount } = await supabase.from('users').select('*', { count: 'exact', head: true }).eq('is_verified', true);
+        setVerifiedCount(vCount || 0);
+
+        const { data: contents } = await supabase.from('contents').select('category, view_count, created_at');
         if (contents) {
           const catMap: Record<string, number> = {};
-          contents.forEach((c: any) => {
+          let viewSum = 0;
+          for (const c of contents as any[]) {
             const cat = c.category || 'Other';
             catMap[cat] = (catMap[cat] || 0) + 1;
-          });
+            viewSum += c.view_count || 0;
+          }
           setCategoryData(Object.entries(catMap).map(([name, count]) => ({ name, count })));
+          setTotalViews(viewSum);
+
+          const contentTimestamps = (contents as any[]).map((c) => c.created_at);
+          setContentTrend(bucketByDay(contentTimestamps, 14));
+          setWeeklyUploads(bucketByDay(contentTimestamps, 7));
+          setContentChange(weekOverWeekChange(contentTimestamps));
+        }
+
+        const { data: usersRows } = await supabase.from('users').select('created_at');
+        if (usersRows) {
+          const userTimestamps = (usersRows as any[]).map((u) => u.created_at);
+          setUserTrendData(bucketByDay(userTimestamps, 14));
+          setUserChange(weekOverWeekChange(userTimestamps));
         }
       } catch (e) {
         console.warn('Analytics data fetch error:', e);
@@ -149,31 +201,34 @@ export default function AdminAnalyticsPage() {
     fetchRealData();
   }, []);
 
-  // Generate realistic trend data based on actual counts
-  const viewTrend = Array.from({ length: 14 }, (_, i) => Math.round(80 + Math.random() * 120 + i * 8));
-  const userTrend = Array.from({ length: 14 }, (_, i) => Math.round(20 + Math.random() * 40 + i * 3));
-  const uploadTrend = Array.from({ length: 7 }, (_, i) => Math.round(1 + Math.random() * 6 + (i > 4 ? 2 : 0)));
+  const formatChange = (c: { pct: number; positive: boolean } | null) =>
+    c ? `${c.positive ? '+' : ''}${c.pct}%` : 'No data yet';
 
   const stats = [
-    { title: 'Total Content', value: loading ? '...' : contentCount.toLocaleString(), change: '+14.2%', positive: true, icon: PlaySquare, color: '#E50914' },
-    { title: 'Platform Users', value: loading ? '...' : userCount.toLocaleString(), change: '+8.1%', positive: true, icon: Users, color: '#3B82F6' },
-    { title: 'Est. Stream Views', value: loading ? '...' : `${(contentCount * 42).toLocaleString()}`, change: '+22.4%', positive: true, icon: Eye, color: '#10B981' },
-    { title: 'Engagement Rate', value: '88.6%', change: '-1.4%', positive: false, icon: TrendingUp, color: '#8B5CF6' },
+    { title: 'Total Content', value: loading ? '...' : contentCount.toLocaleString(), change: formatChange(contentChange), positive: contentChange?.positive ?? true, icon: PlaySquare, color: '#E50914' },
+    { title: 'Platform Users', value: loading ? '...' : userCount.toLocaleString(), change: formatChange(userChange), positive: userChange?.positive ?? true, icon: Users, color: '#3B82F6' },
+    { title: 'Total Views', value: loading ? '...' : totalViews.toLocaleString(), change: 'All-time', positive: true, icon: Eye, color: '#10B981' },
+    {
+      title: 'Verified Users',
+      value: loading ? '...' : verifiedCount.toLocaleString(),
+      change: loading || userCount === 0 ? '—' : `${Math.round((verifiedCount / userCount) * 100)}% of users`,
+      positive: true,
+      icon: TrendingUp,
+      color: '#8B5CF6',
+    },
   ];
 
-  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const dayLabels = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    return d.toLocaleDateString('en-US', { weekday: 'short' });
+  });
 
-  const donutSegments = categoryData.length > 0
-    ? categoryData.map((c, i) => ({
-        value: c.count,
-        color: ['#E50914', '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'][i % 6],
-        label: c.name.charAt(0).toUpperCase() + c.name.slice(1)
-      }))
-    : [
-        { value: 3, color: '#E50914', label: 'Movie' },
-        { value: 2, color: '#3B82F6', label: 'Music' },
-        { value: 1, color: '#10B981', label: 'Comedy' },
-      ];
+  const donutSegments = categoryData.map((c, i) => ({
+    value: c.count,
+    color: ['#E50914', '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'][i % 6],
+    label: c.name.charAt(0).toUpperCase() + c.name.slice(1),
+  }));
 
   return (
     <div className="space-y-6">
@@ -212,18 +267,18 @@ export default function AdminAnalyticsPage() {
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Line Chart - Views Trend */}
+        {/* Line Chart - Content Published Trend */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Views Over Time</h2>
-              <p className="text-[11px] text-slate-400 mt-0.5">Last 14 days streaming activity</p>
+              <h2 className="text-sm font-bold text-slate-900">Content Published</h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">Uploads per day, last 14 days</p>
             </div>
             <div className="w-8 h-8 rounded-xl bg-red-50 text-red-500 flex items-center justify-center">
               <BarChart3 size={15} />
             </div>
           </div>
-          <LineChart data={viewTrend} color="#E50914" height={140} />
+          <LineChart data={contentTrend} color="#E50914" height={140} />
         </div>
 
         {/* Line Chart - Users Trend */}
@@ -231,13 +286,13 @@ export default function AdminAnalyticsPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-sm font-bold text-slate-900">User Growth</h2>
-              <p className="text-[11px] text-slate-400 mt-0.5">Active users trend over 14 days</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">New signups per day, last 14 days</p>
             </div>
             <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center">
               <Users size={15} />
             </div>
           </div>
-          <LineChart data={userTrend} color="#3B82F6" height={140} />
+          <LineChart data={userTrendData} color="#3B82F6" height={140} />
         </div>
       </div>
 
@@ -254,7 +309,7 @@ export default function AdminAnalyticsPage() {
               <PlaySquare size={15} />
             </div>
           </div>
-          <BarChart data={uploadTrend} labels={dayLabels} color="#10B981" />
+          <BarChart data={weeklyUploads} labels={dayLabels} color="#10B981" />
         </div>
 
         {/* Donut Chart - Category Distribution */}
@@ -269,7 +324,11 @@ export default function AdminAnalyticsPage() {
             </div>
           </div>
           <div className="flex items-center justify-center pt-4">
-            <DonutChart segments={donutSegments} />
+            {donutSegments.length > 0 ? (
+              <DonutChart segments={donutSegments} />
+            ) : (
+              <p className="text-xs text-slate-400 py-8">{loading ? 'Loading...' : 'No content yet to categorize.'}</p>
+            )}
           </div>
         </div>
       </div>

@@ -14,6 +14,7 @@ import {
   AdminVideoStats
 } from '@/services/adminContentService';
 import { useAdminNotifications } from '@/contexts/AdminNotificationContext';
+import { useUploadManager } from '@/contexts/UploadManagerContext';
 import MediaPlayerModal from '@/components/Common/MediaPlayerModal';
 import { SawaflixLoader } from '@/components/SawaflixLogo';
 import { 
@@ -66,6 +67,7 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
   const [statsById, setStatsById] = useState<Record<string, AdminVideoStats>>({});
 
   const { addNotification } = useAdminNotifications();
+  const { completionTick } = useUploadManager();
 
   // Search, Filters & Sorting
   const [searchTerm, setSearchTerm] = useState('');
@@ -102,9 +104,12 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
     }
   };
 
+  const hasLoadedOnceRef = React.useRef(false);
   useEffect(() => {
-    loadData();
-  }, [refreshTrigger]);
+    loadData(hasLoadedOnceRef.current);
+    hasLoadedOnceRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshTrigger, completionTick]);
 
   const getArtistDetails = (artistId?: string) => {
     if (!artistId) return undefined;
