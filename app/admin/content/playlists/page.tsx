@@ -92,7 +92,11 @@ export default function ContentPlaylistsPage() {
           </Link>
 
           {playlists.map((pl) => (
-            <div key={pl.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden group hover:border-slate-300 hover:shadow-md transition-all">
+            <Link
+              key={pl.id}
+              href={`/admin/content/playlists/${pl.id}`}
+              className="block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden group hover:border-slate-300 hover:shadow-md transition-all cursor-pointer"
+            >
               <div className="relative aspect-video bg-slate-900 overflow-hidden">
                 {pl.coverUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -128,7 +132,7 @@ export default function ContentPlaylistsPage() {
                   <span className="font-medium text-slate-600 capitalize">{pl.theme}</span>
                 </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}

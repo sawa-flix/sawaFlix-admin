@@ -86,7 +86,16 @@ export async function createPlaylist(data: {
 
 export async function updatePlaylist(
   id: string,
-  patch: Partial<{ contentIds: string[]; notify: Partial<PlaylistNotifyPayload> }>
+  patch: Partial<{
+    title: string;
+    description?: string;
+    theme: string;
+    accentColor: string;
+    visibility: 'public' | 'unlisted' | 'private';
+    coverKey?: string;
+    contentIds: string[];
+    notify: Partial<PlaylistNotifyPayload>;
+  }>
 ): Promise<PlaylistRecord> {
   const headers = await getAuthHeaders();
   const res = await fetch(`${ADMIN_API_URL}/api/admin/playlists/${id}`, {
@@ -112,4 +121,20 @@ export async function listPlaylists(): Promise<PlaylistRecord[]> {
   const res = await fetch(`${ADMIN_API_URL}/api/admin/playlists`, { headers });
   const { data } = await parseOrThrow(res);
   return data;
+}
+
+export async function getPlaylist(id: string): Promise<PlaylistRecord> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${ADMIN_API_URL}/api/admin/playlists/${id}`, { headers });
+  const { data } = await parseOrThrow(res);
+  return data;
+}
+
+export async function deletePlaylist(id: string): Promise<void> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${ADMIN_API_URL}/api/admin/playlists/${id}`, {
+    method: 'DELETE',
+    headers,
+  });
+  await parseOrThrow(res);
 }
