@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "next dev",
+    "dev:turbo": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
@@ -13,6 +14,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1116.0",
     "@hookform/resolvers": "^5.4.0",
     "@lottiefiles/dotlottie-react": "^0.15.2",
+    "@radix-ui/react-slider": "^1.7.1",
     "@react-oauth/google": "^0.12.2",
     "@sendgrid/mail": "^8.1.6",
     "@supabase/ssr": "^0.6.1",
@@ -55,5 +57,16 @@
     "eslint-config-next": "15.4.5",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "allowScripts": {
+    "@scarf/scarf@1.4.0": true,
+    "@tree-sitter-grammars/tree-sitter-yaml@0.7.1": true,
+    "tree-sitter@0.22.4": true,
+    "tree-sitter@0.21.1": true,
+    "core-js-pure@3.49.0": true,
+    "sharp@0.34.5": true,
+    "supabase@2.83.0": true,
+    "tree-sitter-json@0.24.8": true,
+    "unrs-resolver@1.11.1": true
   }
 }

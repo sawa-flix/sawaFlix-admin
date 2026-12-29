@@ -44,7 +44,7 @@ export default function NewPlaylistPage() {
   const updateBrand = (patch: Partial<PlaylistBrandValue>) => setBrand((prev) => ({ ...prev, ...patch }));
   const updateNotify = (patch: Partial<PlaylistNotifyValue>) => setNotify((prev) => ({ ...prev, ...patch }));
 
-  const canCreate = brand.title.trim().length > 0 && Boolean(brand.coverUrl) && submitState !== 'pending';
+  const canCreate = brand.title.trim().length > 0 && Boolean(brand.coverUrl) && contentIds.length > 0 && submitState !== 'pending';
 
   const handleCreate = async () => {
     if (!brand.coverFile || submitState === 'pending') return;
@@ -169,7 +169,9 @@ export default function NewPlaylistPage() {
               ? submitError
               : canCreate
               ? `Ready — ${contentIds.length} ${contentIds.length === 1 ? 'video' : 'videos'} added.`
-              : 'Add a cover image and a title to continue.'}
+              : !brand.title.trim() || !brand.coverUrl
+              ? 'Add a cover image and a title to continue.'
+              : 'Add at least one video in the "Add Content" tab to continue.'}
           </p>
           <div className="flex items-center gap-3 shrink-0">
             <Link

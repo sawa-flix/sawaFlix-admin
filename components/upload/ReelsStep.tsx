@@ -6,8 +6,16 @@ import { SawaflixLoader } from '@/components/SawaflixLogo';
 import { generateFilmstrip } from '@/utils/videoFilmstrip';
 import { ReelEditor, ReelCut } from './ReelEditor';
 
+// Matches the backend's own threshold/default in upload.controller.ts
+// (REEL_THRESHOLD_SECONDS / DEFAULT_REEL_LENGTH_SECONDS) — kept in sync manually
+// since this is a small, stable product rule, not worth a shared-package round trip.
+const REEL_THRESHOLD_SECONDS = 120;
+const TARGET_CLIP_SECONDS = 50;
+
+// What actually gets sent to the backend: a time range into the SAME video, not a
+// separate file. {title, startSec, endSec} is the server's confirm-payload shape.
 export interface ReelsStepData {
-  reels: ReelCut[];
+  reels: Array<{ title: string; startSec: number; endSec: number }>;
 }
 
 interface ReelsStepProps {
@@ -16,18 +24,12 @@ interface ReelsStepProps {
   onBack: () => void;
 }
 
-const TARGET_CLIP_SECONDS = 40;
-
 /**
- * Mirrors the handbook's "cut near the 40s mark, snapped to a clean
- * boundary" rule (section 6.5) — real auto-reel splitting lands on
- * detected silences; this mock just evenly divides the source so the
- * review/edit UX can be built and tested ahead of that backend work.
+ * Evenly divides the source into ~50s reels. Real auto-reel splitting would land
+ * cuts on detected silences instead of fixed intervals — this is the "default"
+ * version a creator gets for free without customizing anything.
  */
 function suggestCuts(duration: number): Array<{ start: number; end: number }> {
-  if (duration <= TARGET_CLIP_SECONDS * 1.25) {
-    return [{ start: 0, end: duration }];
-  }
   const count = Math.max(1, Math.round(duration / TARGET_CLIP_SECONDS));
   const cuts: Array<{ start: number; end: number }> = [];
   for (let i = 0; i < count; i++) {
@@ -36,6 +38,12 @@ function suggestCuts(duration: number): Array<{ start: number; end: number }> {
     cuts.push({ start, end });
   }
   return cuts;
+}
+
+function toPayload(reels: ReelCut[]): ReelsStepData['reels'] {
+  return reels
+    .filter((r) => r.keep)
+    .map((r) => ({ title: r.title, startSec: r.start, endSec: r.end }));
 }
 
 export function ReelsStep({ file, onNext, onBack }: ReelsStepProps) {
@@ -72,6 +80,14 @@ export function ReelsStep({ file, onNext, onBack }: ReelsStepProps) {
           probe.onerror = () => reject(new Error('Could not read this video file.'));
         });
         if (cancelled) return;
+
+        // Under 2 minutes never needs splitting — skip straight through with no UI.
+        // The backend applies this exact same threshold independently, so this is
+        // purely to avoid flashing an unnecessary screen, not a decision the server relies on.
+        if (dur < REEL_THRESHOLD_SECONDS) {
+          onNext({ reels: [] });
+          return;
+        }
 
         const frames = await generateFilmstrip(file, 12);
         if (cancelled) return;
@@ -130,14 +146,27 @@ export function ReelsStep({ file, onNext, onBack }: ReelsStepProps) {
           <Film size={22} />
         </div>
         <h3 className="text-sm font-bold text-slate-900">Couldn&apos;t generate reels</h3>
-        <p className="text-xs text-slate-500 mt-1.5 max-w-xs">{errorMsg}</p>
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
-        >
-          <ArrowLeft size={13} /> Go back
-        </button>
+        <p className="text-xs text-slate-500 mt-1.5 max-w-xs">
+          {errorMsg} This usually means your browser can&apos;t preview this file&apos;s format/codec locally —
+          it doesn&apos;t mean the upload itself will fail. You can skip this step; the original file still
+          uploads and processes normally.
+        </p>
+        <div className="mt-5 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={13} /> Go back
+          </button>
+          <button
+            type="button"
+            onClick={() => onNext({ reels: [] })}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Skip reels, continue upload <ArrowRight size={13} />
+          </button>
+        </div>
       </div>
     );
   }
@@ -181,7 +210,7 @@ export function ReelsStep({ file, onNext, onBack }: ReelsStepProps) {
         </button>
         <button
           type="button"
-          onClick={() => onNext({ reels: reels.filter((r) => r.keep) })}
+          onClick={() => onNext({ reels: toPayload(reels) })}
           disabled={keptCount === 0}
           className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >

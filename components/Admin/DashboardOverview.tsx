@@ -12,15 +12,18 @@ import {
   RefreshCw,
   Clock3,
 } from 'lucide-react';
+import { useUploadManager } from '@/contexts/UploadManagerContext';
 
-// TODO(backend): every number and list item on this screen is a realistic
-// placeholder. Wire these up once the corresponding endpoints exist:
-//   - KPIs + "Processing Queue"  -> GET /api/admin/content?status=processing (admin-backend)
+// TODO(backend): KPIs, Notification Delivery and Needs Attention are still
+// realistic placeholders. Wire these up once the corresponding endpoints exist:
+//   - KPIs                       -> GET /api/admin/content?status=processing (admin-backend)
 //   - "Notification Delivery"    -> an aggregate endpoint over the notifications
 //                                   table (sent/delivered/failed in the last 24h)
 //   - "Needs Attention"          -> GET /api/admin/content?status=failed
 // Keep the plain-language copy pattern when wiring real data — never surface
 // a raw backend status string ("processing", "failed") directly in this UI.
+// The Processing Queue panel below IS real — it reads live progress from
+// UploadManagerContext, the same state that drives the persistent upload tray.
 
 interface Kpi {
   label: string;
@@ -51,11 +54,27 @@ interface QueueItem {
   eta: string;
 }
 
-const QUEUE: QueueItem[] = [
+// Shown only when nothing is actively uploading, so the panel never looks empty
+// before real processing-queue data (encoding/HLS status) is wired up.
+const FALLBACK_QUEUE: QueueItem[] = [
   { title: 'Ancestral Masks of the Grassfields — Ep. 3', statusText: 'Creating reels from your video…', pct: 62, eta: 'About 3 minutes left' },
   { title: 'Mbororo Seasonal Migration (Documentary)', statusText: 'Checking video quality…', pct: 24, eta: 'About 7 minutes left' },
   { title: 'Royal Drums of Bamum — Ep. 1', statusText: 'Almost done — finishing up…', pct: 91, eta: 'Less than a minute left' },
 ];
+
+function formatBytes(bytes: number) {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+  return `${mb.toFixed(0)} MB`;
+}
+
+const STATUS_TEXT: Record<string, string> = {
+  uploading: 'Uploading to Sawaflix storage…',
+  paused: 'Paused by you',
+  'needs-reselect': 'Interrupted — re-select the file to resume',
+  error: 'Failed — re-select the file to retry',
+  completed: 'Uploaded — queued for processing',
+};
 
 function KpiCard({ kpi }: { kpi: Kpi }) {
   const Icon = kpi.icon;
@@ -75,35 +94,70 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
 }
 
 function ProcessingQueuePanel() {
+  const { uploads } = useUploadManager();
+  const hasRealUploads = uploads.length > 0;
+  const activeCount = uploads.filter((u) => u.status === 'uploading').length;
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex-[1.85] min-w-0">
       <div className="flex items-center justify-between mb-5">
-        <h3 className="text-sm font-bold text-slate-900">Processing Queue</h3>
+        <h3 className="text-sm font-bold text-slate-900">{hasRealUploads ? 'Your Uploads' : 'Processing Queue'}</h3>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold">
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-          {QUEUE.length} IN PROGRESS
+          {hasRealUploads ? `${activeCount} IN PROGRESS` : `${FALLBACK_QUEUE.length} IN PROGRESS`}
         </span>
       </div>
-      <ul className="divide-y divide-slate-100">
-        {QUEUE.map((item) => (
-          <li key={item.title} className="flex items-center gap-3.5 py-3.5 first:pt-0 last:pb-0">
-            <div className="w-14 h-10 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center shrink-0">
-              <Film size={16} className="text-slate-400" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
-              <div className="flex items-center gap-2 mt-1.5">
-                <div className="w-40 h-1.5 bg-slate-100 rounded-full overflow-hidden shrink-0">
-                  <div className="h-full bg-red-500 rounded-full" style={{ width: `${item.pct}%` }} />
+      {hasRealUploads ? (
+        <ul className="divide-y divide-slate-100">
+          {uploads.map((item) => {
+            const pct = item.fileSize > 0 ? Math.min(100, Math.round((item.progressBytes / item.fileSize) * 100)) : 0;
+            return (
+              <li key={item.sessionId} className="flex items-center gap-3.5 py-3.5 first:pt-0 last:pb-0">
+                <div className="w-14 h-10 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center shrink-0">
+                  <Film size={16} className="text-slate-400" />
                 </div>
-                <span className="text-[10px] font-semibold text-red-600 shrink-0">{item.pct}%</span>
-                <span className="text-[11px] text-slate-500 truncate">{item.statusText}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-900 truncate">{item.fileName}</p>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <div className="w-40 h-1.5 bg-slate-100 rounded-full overflow-hidden shrink-0">
+                      <div
+                        className={`h-full rounded-full ${item.status === 'error' ? 'bg-rose-400' : item.status === 'completed' ? 'bg-emerald-500' : 'bg-red-500'}`}
+                        style={{ width: `${item.status === 'completed' ? 100 : pct}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-semibold text-red-600 shrink-0">{item.status === 'completed' ? 100 : pct}%</span>
+                    <span className="text-[11px] text-slate-500 truncate">{STATUS_TEXT[item.status]}</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    {formatBytes(item.progressBytes)} / {formatBytes(item.fileSize)}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {FALLBACK_QUEUE.map((item) => (
+            <li key={item.title} className="flex items-center gap-3.5 py-3.5 first:pt-0 last:pb-0">
+              <div className="w-14 h-10 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center shrink-0">
+                <Film size={16} className="text-slate-400" />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">{item.eta}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <div className="w-40 h-1.5 bg-slate-100 rounded-full overflow-hidden shrink-0">
+                    <div className="h-full bg-red-500 rounded-full" style={{ width: `${item.pct}%` }} />
+                  </div>
+                  <span className="text-[10px] font-semibold text-red-600 shrink-0">{item.pct}%</span>
+                  <span className="text-[11px] text-slate-500 truncate">{item.statusText}</span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-1">{item.eta}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

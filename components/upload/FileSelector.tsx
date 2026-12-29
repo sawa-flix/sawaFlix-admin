@@ -10,7 +10,9 @@ import {
   Monitor, 
   Maximize2 
 } from 'lucide-react';
-import { useDirectUpload } from '../../hooks/useDirectUpload';
+// 20GB ceiling matched to the admin backend's multipart upload limit — episodes/movies
+// are sent in resumable chunks, not one request, so there's no practical duration cap.
+const MAX_UPLOAD_SIZE = 20 * 1024 * 1024 * 1024;
 
 interface FileSelectorProps {
   onFileAccepted: (file: File) => void;
@@ -22,8 +24,6 @@ export const FileSelector: React.FC<FileSelectorProps> = ({ onFileAccepted }) =>
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
-  const { validateVideoFile } = useDirectUpload();
 
   const handleValidation = async (file: File) => {
     setValidationError(null);
@@ -33,10 +33,13 @@ export const FileSelector: React.FC<FileSelectorProps> = ({ onFileAccepted }) =>
       setValidationError('Please select a valid video file format (e.g., MP4, WebM).');
       return;
     }
+    if (file.size > MAX_UPLOAD_SIZE) {
+      setValidationError('File exceeds the 20GB limit.');
+      return;
+    }
 
     setIsValidating(true);
     try {
-      await validateVideoFile(file);
       setSelectedFile(file);
       setTimeout(() => {
         onFileAccepted(file);
@@ -134,10 +137,10 @@ export const FileSelector: React.FC<FileSelectorProps> = ({ onFileAccepted }) =>
                 {/* Badges */}
                 <div className="flex flex-wrap justify-center gap-2 text-[11px] font-semibold text-slate-600">
                   <span className="px-3 py-1 bg-slate-50 border border-slate-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> Max 40MB
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> Up to 20GB
                   </span>
                   <span className="px-3 py-1 bg-slate-50 border border-slate-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> Max 3 mins
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> Resumable upload
                   </span>
                   <span className="px-3 py-1 bg-slate-50 border border-slate-200/80 rounded-full flex items-center gap-1.5 shadow-2xs">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> MP4, WebM
@@ -176,15 +179,15 @@ export const FileSelector: React.FC<FileSelectorProps> = ({ onFileAccepted }) =>
                 <HardDrive className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <div>
                   <span className="text-slate-500">Max file size:</span>{' '}
-                  <span className="font-semibold text-slate-800">40MB</span>
+                  <span className="font-semibold text-slate-800">20GB</span>
                 </div>
               </div>
 
               <div className="flex items-start gap-3">
                 <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-slate-500">Max duration:</span>{' '}
-                  <span className="font-semibold text-slate-800">3 minutes</span>
+                  <span className="text-slate-500">Upload:</span>{' '}
+                  <span className="font-semibold text-slate-800">Resumable — survives a closed tab</span>
                 </div>
               </div>
 

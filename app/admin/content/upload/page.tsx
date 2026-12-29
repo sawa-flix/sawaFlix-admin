@@ -3,11 +3,11 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileSelector } from '@/components/upload/FileSelector';
-import { useDirectUpload } from '@/hooks/useDirectUpload';
+import { useUploadManager } from '@/contexts/UploadManagerContext';
 import { MetadataForm, MetadataFormData } from '@/components/upload/MetadataForm';
 import { CategoryFields, CategoryFormData } from '@/components/upload/CategoryFields';
 import { ReelsStep, ReelsStepData } from '@/components/upload/ReelsStep';
-import { ReviewCard } from '@/components/upload/ReviewCard';
+import { ReviewCard, PublishState } from '@/components/upload/ReviewCard';
 import CloudflareUploadsFeed from '@/components/upload/CloudflareUploadsFeed';
 import { UploadTypeStep, UploadType } from '@/components/upload/UploadTypeStep';
 import { SeriesDetailsForm, SeriesDetailsFormData } from '@/components/upload/SeriesDetailsForm';
@@ -47,8 +47,12 @@ export default function UploadContentPage() {
   const [metadata, setMetadata] = useState<Partial<MetadataFormData & CategoryFormData & ReelsStepData & SeriesDetailsFormData>>({});
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Upload Hook
-  const { isUploading, progress, error, status, startUpload } = useDirectUpload();
+  // Upload Hook — hands off to the global UploadManager so the upload keeps
+  // running (and stays visible in the persistent tray/Dashboard) even if the
+  // user leaves this wizard page.
+  const { startUpload } = useUploadManager();
+  const [publishState, setPublishState] = useState<PublishState>('idle');
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   const stepKeys = stepKeysFor(uploadType);
   const currentKey = stepKeys[step - 1] ?? 'type';
@@ -87,15 +91,22 @@ export default function UploadContentPage() {
 
   const handlePublish = async () => {
     if (!file) return;
+    setPublishState('starting');
+    setPublishError(null);
     try {
-      await startUpload({ file, metadata });
+      await startUpload(file, metadata);
+      setPublishState('started');
       setRefreshTrigger((prev) => prev + 1);
-    } catch (err) {
-      console.error("Upload process failed:", err);
+    } catch (err: any) {
+      console.error('Upload process failed:', err);
+      setPublishState('error');
+      setPublishError(err?.message || 'Could not start the upload. Please try again.');
     }
   };
 
   const handleReset = () => {
+    setPublishState('idle');
+    setPublishError(null);
     setFile(null);
     setMetadata({});
     setUploadType(null);
@@ -147,9 +158,8 @@ export default function UploadContentPage() {
           <ReviewCard
             file={file}
             metadata={metadata}
-            status={status}
-            progress={progress}
-            error={error}
+            publishState={publishState}
+            error={publishError}
             onBack={() => goTo('reels')}
             onPublish={handlePublish}
             onReset={handleReset}

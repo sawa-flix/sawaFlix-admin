@@ -1,6 +1,8 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { AdminNotificationProvider } from '../contexts/AdminNotificationContext';
+import { UploadManagerProvider } from '../contexts/UploadManagerContext';
+import UploadManagerWidget from '../components/Admin/UploadManagerWidget';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://admin.sawaflix.com'),
@@ -50,7 +52,10 @@ export default function RootLayout({
           <TopLoader />
         </Suspense>
         <AdminNotificationProvider>
-          {children}
+          <UploadManagerProvider>
+            {children}
+            <UploadManagerWidget />
+          </UploadManagerProvider>
         </AdminNotificationProvider>
       </body>
     </html>

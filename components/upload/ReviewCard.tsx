@@ -1,13 +1,12 @@
 import React from 'react';
-import { UploadStatus } from '@/hooks/useDirectUpload';
-import { UploadProgress } from './UploadProgress';
-import { FileVideo, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { FileVideo, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
+
+export type PublishState = 'idle' | 'starting' | 'started' | 'error';
 
 interface ReviewCardProps {
   file: File | null;
   metadata: Record<string, any>;
-  status: UploadStatus;
-  progress: number;
+  publishState: PublishState;
   error: string | null;
   onBack: () => void;
   onPublish: () => void;
@@ -17,24 +16,26 @@ interface ReviewCardProps {
 export const ReviewCard: React.FC<ReviewCardProps> = ({
   file,
   metadata,
-  status,
-  progress,
+  publishState,
   error,
   onBack,
   onPublish,
   onReset
 }) => {
-  const isProcessing = ['validating', 'presigning', 'uploading', 'confirming'].includes(status);
-  const isCompleted = status === 'completed';
-  const isFailed = status === 'failed';
+  const isStarting = publishState === 'starting';
+  const isCompleted = publishState === 'started';
+  const isFailed = publishState === 'error';
 
   const formatFileSize = (bytes: number) => {
     return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
   };
 
-  // Exclude certain base fields to render dynamic ones separately
-  const baseFields = ['title', 'description', 'language', 'visibility', 'age_restriction', 'tags', 'category'];
+  // Exclude certain base fields to render dynamic ones separately; reels/duration
+  // get their own dedicated summary below instead of a raw dump.
+  const baseFields = ['title', 'description', 'language', 'visibility', 'age_restriction', 'tags', 'category', 'reels', 'duration'];
   const dynamicFields = Object.keys(metadata).filter(k => !baseFields.includes(k) && metadata[k]);
+
+  const reels: Array<{ title: string; startSec: number; endSec: number }> = metadata.reels || [];
 
   if (isCompleted) {
     return (
@@ -42,9 +43,11 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
         <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto mb-5 shadow-xs">
           <CheckCircle2 size={36} />
         </div>
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">Publish Successful!</h2>
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">Uploading in the background</h2>
         <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-8 leading-relaxed">
-          Your video has been published successfully and is now live in your media catalog.
+          Your video is uploading now — track live progress from the upload tray in the bottom-right corner,
+          or from the Dashboard, on any page. You can safely navigate away. If this tab gets closed before it
+          finishes, just re-select the same file from the upload tray to pick up where it left off.
         </p>
 
         <div className="flex flex-col sm:flex-row justify-center gap-3">
@@ -119,6 +122,16 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                   <span className="text-xs font-bold text-slate-800">{file.type}</span>
                 </div>
               </div>
+              <div>
+                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">Reels</span>
+                {reels.length > 0 ? (
+                  <span className="text-xs font-bold text-slate-800">{reels.length} customized reel{reels.length > 1 ? 's' : ''}</span>
+                ) : (
+                  <span className="text-xs font-bold text-slate-800">
+                    Not customized — if this is over 2 minutes, default 50s reels are created automatically
+                  </span>
+                )}
+              </div>
             </div>
           ) : (
             <p className="text-rose-500 font-bold text-xs">Missing file!</p>
@@ -184,37 +197,35 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
         </div>
       )}
 
-      {isProcessing ? (
-        <UploadProgress progress={progress} status={status} />
-      ) : (
-        <div className="flex justify-between items-center mt-8 pt-4 border-t border-slate-100">
-          <button 
-            type="button" 
-            className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
-            onClick={onBack} 
-            disabled={isProcessing}
+      <div className="flex justify-between items-center mt-8 pt-4 border-t border-slate-100">
+        <button
+          type="button"
+          className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={onBack}
+          disabled={isStarting}
+        >
+          ← Back to Category
+        </button>
+        {isFailed ? (
+          <button
+            type="button"
+            className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+            onClick={onPublish}
           >
-            ← Back to Category
+            Retry Upload
           </button>
-          {isFailed ? (
-            <button 
-              type="button" 
-              className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer"
-              onClick={onPublish}
-            >
-              Retry Upload
-            </button>
-          ) : (
-            <button 
-              type="button" 
-              className="px-8 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer" 
-              onClick={onPublish}
-            >
-              Publish Now
-            </button>
-          )}
-        </div>
-      )}
+        ) : (
+          <button
+            type="button"
+            disabled={isStarting}
+            className="px-8 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
+            onClick={onPublish}
+          >
+            {isStarting && <Loader2 size={13} className="animate-spin" />}
+            {isStarting ? 'Starting upload…' : 'Publish Now'}
+          </button>
+        )}
+      </div>
     </div>
   );
 };

@@ -2,12 +2,40 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Search, Plus, ChevronUp, ChevronDown, X, Film, Upload, ArrowUpRight, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Search, Plus, ChevronUp, ChevronDown, X, Film, Play, Upload, ArrowUpRight, AlertTriangle, RefreshCw } from 'lucide-react';
 import { getAdminContent, AdminContent } from '@/services/adminContentService';
 import { SawaflixLoader } from '@/components/SawaflixLogo';
+import MediaPlayerModal from '@/components/Common/MediaPlayerModal';
 
 const PALETTE = ['#C2572B', '#D4A017', '#10B981', '#4F46E5', '#E50914'];
 const colorFor = (id: string) => PALETTE[Math.abs([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0)) % PALETTE.length];
+
+function Thumb({ item, onPreview }: { item: AdminContent; onPreview: (item: AdminContent) => void }) {
+  const hasMedia = Boolean((item as any).media_url || (item as any).video_url || item.youtube_url);
+  return (
+    <button
+      type="button"
+      onClick={() => hasMedia && onPreview(item)}
+      disabled={!hasMedia}
+      title={hasMedia ? 'Preview video' : 'No media to preview'}
+      className="relative w-16 h-10 rounded-lg overflow-hidden shrink-0 group/thumb disabled:cursor-not-allowed"
+      style={{ backgroundColor: !item.thumbnail_url ? colorFor(item.id) + '22' : undefined }}
+    >
+      {item.thumbnail_url ? (
+        <img src={item.thumbnail_url} alt={item.title} className="w-full h-full object-cover" />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center">
+          <Film size={13} style={{ color: colorFor(item.id) }} />
+        </div>
+      )}
+      {hasMedia && (
+        <div className="absolute inset-0 bg-black/0 group-hover/thumb:bg-black/40 transition-colors flex items-center justify-center">
+          <Play size={14} className="text-white opacity-0 group-hover/thumb:opacity-100 transition-opacity" fill="currentColor" />
+        </div>
+      )}
+    </button>
+  );
+}
 
 interface PlaylistContentPickerProps {
   selectedIds: string[];
@@ -18,6 +46,7 @@ export function PlaylistContentPicker({ selectedIds, onChange }: PlaylistContent
   const [search, setSearch] = useState('');
   const [content, setContent] = useState<AdminContent[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [previewItem, setPreviewItem] = useState<AdminContent | null>(null);
 
   const loadContent = async () => {
     setStatus('loading');
@@ -82,9 +111,7 @@ export function PlaylistContentPicker({ selectedIds, onChange }: PlaylistContent
             {selectedItems.map((item, i) => (
               <li key={item.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
                 <span className="text-xs font-bold text-slate-400 w-5 text-center shrink-0">{i + 1}</span>
-                <div className="w-12 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: colorFor(item.id) + '22' }}>
-                  <Film size={13} style={{ color: colorFor(item.id) }} />
-                </div>
+                <Thumb item={item} onPreview={setPreviewItem} />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
                   <p className="text-[10px] text-slate-400">{item.category}</p>
@@ -149,9 +176,7 @@ export function PlaylistContentPicker({ selectedIds, onChange }: PlaylistContent
             ) : (
               availableItems.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors">
-                  <div className="w-12 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: colorFor(item.id) + '22' }}>
-                    <Film size={13} style={{ color: colorFor(item.id) }} />
-                  </div>
+                  <Thumb item={item} onPreview={setPreviewItem} />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
                     <p className="text-[10px] text-slate-400">{item.category}</p>
@@ -169,6 +194,16 @@ export function PlaylistContentPicker({ selectedIds, onChange }: PlaylistContent
           </ul>
         )}
       </div>
+
+      {previewItem && (
+        <MediaPlayerModal
+          isOpen={true}
+          onClose={() => setPreviewItem(null)}
+          url={(previewItem as any).media_url || (previewItem as any).video_url || previewItem.youtube_url || ''}
+          title={previewItem.title}
+          thumbnail={previewItem.thumbnail_url}
+        />
+      )}
     </div>
   );
 }

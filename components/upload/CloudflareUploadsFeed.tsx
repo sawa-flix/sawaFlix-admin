@@ -3,13 +3,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { 
-  getAdminContent, 
-  AdminContent, 
-  getArtistsDirectory, 
-  Artist, 
+import {
+  getAdminContent,
+  AdminContent,
+  getArtistsDirectory,
+  Artist,
   publishToMainFeed,
-  deleteAdminContent
+  deleteAdminContent,
+  getVideoInteractivityStats,
+  AdminVideoStats
 } from '@/services/adminContentService';
 import { useAdminNotifications } from '@/contexts/AdminNotificationContext';
 import MediaPlayerModal from '@/components/Common/MediaPlayerModal';
@@ -32,7 +34,9 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  Eye
+  Eye,
+  ThumbsUp,
+  MessageSquare
 } from 'lucide-react';
 
 export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigger?: number }) {
@@ -55,6 +59,11 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
+
+  // Per-video engagement stats (views/likes/comments), fetched for whichever
+  // page is currently visible — same real Neon-backed numbers as the content
+  // details page, shown inline here like YouTube Studio's content table.
+  const [statsById, setStatsById] = useState<Record<string, AdminVideoStats>>({});
 
   const { addNotification } = useAdminNotifications();
 
@@ -278,6 +287,29 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
 
   const totalPages = Math.ceil(processedItems.length / pageSize) || 1;
 
+  useEffect(() => {
+    const idsToFetch = paginatedItems.map((i) => i.id).filter((id) => !(id in statsById));
+    if (idsToFetch.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const results = await Promise.all(
+        idsToFetch.map(async (id) => [id, await getVideoInteractivityStats(id).catch(() => null)] as const)
+      );
+      if (cancelled) return;
+      setStatsById((prev) => {
+        const next = { ...prev };
+        for (const [id, stats] of results) {
+          if (stats) next[id] = stats;
+        }
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paginatedItems]);
+
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return 'Unknown date';
     const date = new Date(dateStr);
@@ -415,11 +447,12 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
                       className="rounded border-slate-300 text-red-600 focus:ring-red-500 cursor-pointer"
                     />
                   </th>
-                  <th className="py-3 px-4 w-36">PREVIEW</th>
-                  <th className="py-3 px-4">TITLE</th>
-                  <th className="py-3 px-4">CATEGORY</th>
-                  <th className="py-3 px-4">UPLOADED</th>
+                  <th className="py-3 px-4 w-56">VIDEO</th>
                   <th className="py-3 px-4">STATUS</th>
+                  <th className="py-3 px-4">UPLOADED</th>
+                  <th className="py-3 px-4 text-right">VIEWS</th>
+                  <th className="py-3 px-4 text-right">LIKES</th>
+                  <th className="py-3 px-4 text-right">COMMENTS</th>
                   <th className="py-3 px-4 text-center">ACTION</th>
                 </tr>
               </thead>
@@ -464,101 +497,82 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
                         />
                       </td>
 
-                      {/* Preview Thumbnail */}
+                      {/* Video: big thumbnail + title/metadata together, YouTube Studio style */}
                       <td className="py-3.5 px-4">
-                        <div 
-                          className="relative w-28 aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-200/80 shrink-0 group/thumb cursor-pointer shadow-xs"
-                        >
-                          {item.thumbnail_url && !item.thumbnail_url.includes('unsplash.com') ? (
-                            <img
-                              src={item.thumbnail_url}
-                              alt={item.title}
-                              className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300"
-                            />
-                          ) : !isAudio && mediaUrl ? (
-                            <video
-                              src={`${mediaUrl}#t=0.5`}
-                              preload="metadata"
-                              muted
-                              playsInline
-                              className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300 pointer-events-none"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-500">
-                              {isAudio ? <Music size={18} className="text-purple-400" /> : <FileVideo size={18} />}
-                            </div>
-                          )}
-
-                          {/* Duration Badge */}
-                          <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-xs text-white text-[9px] font-semibold tracking-tight">
-                            {duration}
-                          </div>
-
-                          {/* Play Button Overlay */}
-                          {mediaUrl && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPlayingMedia({ url: mediaUrl, title: item.title, isAudio, thumbnail: item.thumbnail_url });
-                              }}
-                              className="absolute inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity"
-                            >
-                              <div className="w-7 h-7 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-md hover:scale-110 transition-transform">
-                                <Play size={10} fill="currentColor" className="ml-0.5 text-slate-900" />
+                        <div className="flex items-center gap-3.5">
+                          <div className="relative w-40 aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-200/80 shrink-0 group/thumb cursor-pointer shadow-xs">
+                            {item.thumbnail_url && !item.thumbnail_url.includes('unsplash.com') ? (
+                              <img
+                                src={item.thumbnail_url}
+                                alt={item.title}
+                                className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300"
+                              />
+                            ) : !isAudio && mediaUrl ? (
+                              <video
+                                src={`${mediaUrl}#t=0.5`}
+                                preload="metadata"
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300 pointer-events-none"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-500">
+                                {isAudio ? <Music size={22} className="text-purple-400" /> : <FileVideo size={22} />}
                               </div>
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                            )}
 
-                      {/* Title & Metadata */}
-                      <td className="py-3.5 px-4">
-                        <div className="min-w-0 max-w-xs sm:max-w-sm">
-                          <div className="flex items-center gap-1.5">
-                            <Link
-                              href={`/admin/content/${item.id}`}
-                              className="font-bold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer truncate hover:underline"
-                            >
-                              {item.title || 'Live Verified Admin Video'}
-                            </Link>
+                            <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-xs text-white text-[10px] font-semibold tracking-tight">
+                              {duration}
+                            </div>
+
                             {mediaUrl && (
-                              <a href={mediaUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-600">
-                                <ExternalLink size={12} />
-                              </a>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPlayingMedia({ url: mediaUrl, title: item.title, isAudio, thumbnail: item.thumbnail_url });
+                                }}
+                                className="absolute inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity"
+                              >
+                                <div className="w-9 h-9 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-md hover:scale-110 transition-transform">
+                                  <Play size={13} fill="currentColor" className="ml-0.5 text-slate-900" />
+                                </div>
+                              </button>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5 font-medium">
-                            {item.author_name || 'Admin Upload'}
-                          </div>
-                          <div className="flex items-center gap-1 mt-1">
-                            <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60">
-                              {isAudio ? 'Audio' : 'Video'}
-                            </span>
-                            {item.genre && (
-                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100/70 px-2 py-0.5 rounded-md border border-slate-200/50">
-                                {item.genre}
+
+                          <div className="min-w-0 max-w-xs sm:max-w-sm">
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={`/admin/content/${item.id}`}
+                                className="font-bold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer truncate hover:underline"
+                              >
+                                {item.title || 'Live Verified Admin Video'}
+                              </Link>
+                              {mediaUrl && (
+                                <a href={mediaUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-slate-400 hover:text-slate-600">
+                                  <ExternalLink size={12} />
+                                </a>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5 font-medium">{item.author_name || 'Admin Upload'}</div>
+                            <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                              <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60">
+                                {isAudio ? 'Audio' : 'Video'}
                               </span>
-                            )}
+                              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${item.category ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100/70 text-slate-400 italic border-slate-200/50'}`}>
+                                {item.category || 'Uncategorized'}
+                              </span>
+                              {item.genre && (
+                                <span className="text-[10px] font-medium text-slate-500 bg-slate-100/70 px-2 py-0.5 rounded-md border border-slate-200/50">
+                                  {item.genre}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Category */}
-                      <td className="py-3.5 px-4">
-                        <span className={`font-semibold text-xs ${item.category ? 'text-slate-800' : 'text-slate-400 italic'}`}>
-                          {item.category || 'Uncategorized'}
-                        </span>
-                      </td>
-
-                      {/* Uploaded Date */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                          <Calendar size={13} className="text-slate-400 shrink-0" />
-                          <span>{formatDate(item.created_at)}</span>
-                        </div>
-                      </td>
-
-                      {/* Status */}
+                      {/* Status (moved up to match the new header order) */}
                       <td className="py-3.5 px-4">
                         <div>
                           <span
@@ -570,10 +584,36 @@ export default function CloudflareUploadsFeed({ refreshTrigger }: { refreshTrigg
                           >
                             {isPublished ? 'Published' : 'Draft'}
                           </span>
-                          <p className="text-[10px] text-slate-400 mt-0.5">
-                            {isPublished ? 'Live on feed' : 'Not yet published'}
-                          </p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">{isPublished ? 'Live on feed' : 'Not yet published'}</p>
                         </div>
+                      </td>
+
+                      {/* Uploaded Date */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                          <Calendar size={13} className="text-slate-400 shrink-0" />
+                          <span>{formatDate(item.created_at)}</span>
+                        </div>
+                      </td>
+
+                      {/* Views / Likes / Comments — real numbers, same source as the content details page */}
+                      <td className="py-3.5 px-4 text-right">
+                        <span className="inline-flex items-center gap-1 font-bold text-slate-800 text-xs">
+                          <Eye size={12} className="text-slate-400" />
+                          {statsById[item.id] ? statsById[item.id].viewsCount.toLocaleString() : <Loader2 size={11} className="animate-spin text-slate-300" />}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <span className="inline-flex items-center gap-1 font-bold text-slate-800 text-xs">
+                          <ThumbsUp size={12} className="text-slate-400" />
+                          {statsById[item.id] ? statsById[item.id].likesCount.toLocaleString() : <Loader2 size={11} className="animate-spin text-slate-300" />}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <span className="inline-flex items-center gap-1 font-bold text-slate-800 text-xs">
+                          <MessageSquare size={12} className="text-slate-400" />
+                          {statsById[item.id] ? statsById[item.id].commentsCount.toLocaleString() : <Loader2 size={11} className="animate-spin text-slate-300" />}
+                        </span>
                       </td>
 
                       {/* Action: Play, Publish & DELETE */}
