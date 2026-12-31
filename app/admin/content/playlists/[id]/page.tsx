@@ -90,10 +90,25 @@ export default function PlaylistDetailsPage() {
     if (!playlist) return;
     setSaveState('pending');
     setSaveError(null);
-    try {
-      // Only re-upload if the admin actually picked a new cover — otherwise keep the existing one.
-      const coverKey = brand.coverFile ? await uploadPlaylistCover(brand.coverFile) : playlist.coverKey ?? undefined;
+    // Only re-upload if the admin actually picked a new cover — otherwise keep the existing one.
+    let coverKey = playlist.coverKey ?? undefined;
+    if (brand.coverFile) {
+      try {
+        coverKey = await uploadPlaylistCover(brand.coverFile);
+      } catch (err) {
+        console.error('Failed to upload playlist cover:', err);
+        const reason = err instanceof Error ? err.message : String(err);
+        setSaveError(
+          reason === 'Failed to fetch'
+            ? 'Could not reach Cloudflare R2 to upload the cover image (network/CORS error). The backend connection is fine — this specific failure is the direct browser-to-R2 upload. Try again, or re-select the image.'
+            : `Cover image upload failed: ${reason}`
+        );
+        setSaveState('error');
+        return;
+      }
+    }
 
+    try {
       await updatePlaylist(playlist.id, {
         title: brand.title.trim(),
         description: brand.description.trim() || undefined,
@@ -114,7 +129,12 @@ export default function PlaylistDetailsPage() {
       load();
     } catch (err) {
       console.error('Failed to save playlist:', err);
-      setSaveError(err instanceof Error ? err.message : 'Something went wrong saving this playlist.');
+      const reason = err instanceof Error ? err.message : 'Something went wrong saving this playlist.';
+      setSaveError(
+        reason === 'Failed to fetch'
+          ? 'Could not reach the admin backend to save changes — check that sawaflix-admin-backend is running (and Docker, for its Postgres container).'
+          : reason
+      );
       setSaveState('error');
     }
   };
