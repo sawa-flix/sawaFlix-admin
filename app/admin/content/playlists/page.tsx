@@ -9,6 +9,7 @@ import { SawaflixLoader } from '@/components/SawaflixLogo';
 export default function ContentPlaylistsPage() {
   const [playlists, setPlaylists] = useState<PlaylistRecord[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const load = () => {
     setStatus('loading');
@@ -19,6 +20,7 @@ export default function ContentPlaylistsPage() {
       })
       .catch((err) => {
         console.error('Failed to load playlists:', err);
+        setErrorMessage(err instanceof Error ? err.message : 'Something went wrong reaching the backend.');
         setStatus('error');
       });
   };
@@ -52,7 +54,7 @@ export default function ContentPlaylistsPage() {
             <AlertTriangle size={24} />
           </div>
           <h2 className="text-base font-bold text-slate-900">Couldn&apos;t load playlists</h2>
-          <p className="text-xs text-slate-500 mt-1.5 max-w-sm">Something went wrong reaching the backend. Try again.</p>
+          <p className="text-xs text-slate-500 mt-1.5 max-w-sm">{errorMessage || 'Something went wrong reaching the backend. Try again.'}</p>
           <button
             type="button"
             onClick={load}
